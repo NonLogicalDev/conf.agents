@@ -116,16 +116,22 @@ agentbld render \
   - Use YAML without aliases.
 - **Output** — one `SKILL.md` with merged frontmatter followed by the ordered bodies.
 
+### Disable a skill
+
+Set `agentbld-disabled: true` in the frontmatter of `SKILL.md` or an ordered skill fragment to omit the entire skill and its assets. A later matching fragment can set `agentbld-disabled: false` to enable it again. Agentbld strips the field from generated skills.
+
+Use an agentbld build that supports both prefixed fields. Older builds can publish a disabled skill because they treat these fields as ordinary metadata.
+
 ### Select harnesses for a fragment
 
 | To include a fragment in… | Set in YAML frontmatter |
 | --- | --- |
-| Every harness | Omit `harnesses` |
+| Every harness | Omit `agentbld-harnesses` |
 | A subset of harnesses | Set a nonempty list of distinct `codex`, `opencode`, or `claude` names |
 
 ```markdown
 ---
-harnesses: [codex, claude]
+agentbld-harnesses: [codex, claude]
 ---
 Instructions for Codex and Claude Code.
 ```

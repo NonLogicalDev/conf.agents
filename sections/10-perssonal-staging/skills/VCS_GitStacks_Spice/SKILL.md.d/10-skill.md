@@ -1,5 +1,6 @@
 ---
 name: VCS_GitStacks_Spice
+agentbld-disabled: true
 description: >
   Use when performing Git repository operations involving commits, amendments,
   fixups, branch creation or movement, stacked branches, pushes,
