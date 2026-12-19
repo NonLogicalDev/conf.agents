@@ -26,16 +26,16 @@ The following tree is a map of possible locations, not a list of files and folde
 │   ├── wart.deviation.md
 │   ├── wart.guidance.md
 │   └── wart.tools.md
-├── theme-000-meta/  # Standing task zero when a plan root exists.
+├── theme-000 2026-12-19 meta/  # Standing task zero when a plan root exists.
 │   ├── EXEC_STATE.md
 │   └── active/
 │       └── plan-01 Meta maintenance.md
-├── theme-001-<slug>/
+├── theme-001 2026-12-19 shell-tools/
 │   ├── EXEC_STATE.md
 │   └── active/
 │       ├── plan-01 <description>.md
 │       └── plan-02 <related description>.md
-└── theme-002-<slug>/
+└── theme-002 2026-12-20 release-delivery/
     ├── EXEC_STATE.md
     └── backlog/
         └── plan-01 <description>.md
@@ -60,7 +60,7 @@ Read this file first when starting or resuming owner work. Re-dream it from curr
 
 - [Owner entry point](README.md): <what it establishes>.
 - [Owner instructions](AGENTS.md): <when to read it>.
-- [Current execution](theme-001-<slug>/EXEC_STATE.md): <what this workstream owns>.
+- [Current execution](theme-001%202026-12-19%20shell-tools/EXEC_STATE.md): <what this workstream owns>.
 
 ## Important Areas
 
@@ -110,7 +110,13 @@ Create `_owner/README.md` only when it makes existing owner material easier to u
 
 Create wart files only when there is something useful to record. Do not create empty support folders, move unrelated artifacts, or rename existing files unless the user asks.
 
-Keep workstream groups directly under `<plan-root>`. Follow the naming convention in the user's instructions, applicable `AGENTS.md`, or existing project. When no convention is established, use broad `theme-<nnn>-<slug>` groups, reserving `theme-000-meta` for the standing maintenance task and beginning delivery work with `theme-001-<slug>`. Follow the task-zero requirements in `SKILL.md`; preserve an equivalent existing maintenance record instead of creating a duplicate. Treat each task, theme, epic, or other group as a meaningful work domain with a coherent responsibility, lifecycle, body of decisions, or set of interfaces; do not create one per ask, effort, bug, worker, pull request, or plan. Track each distinct substantial goal in its own `plan-<nn> <description>.md` record within its existing theme; have delegated workers share the plan covering their assignment. Compare new work with existing domains before creating another group. When observed asks and requirements show that an existing domain is too narrow, broaden its stated domain and update its execution state, plans, memory index, goals, and owner instructions as needed while preserving its identity and useful history. Add another theme only when the work forms a distinct, lasting responsibility. Broadening the organizational domain does not expand the user's accepted work scope or permissions. Preserve existing names, types, and number widths; explicit group types remain available when the user or project chooses them. When numbered groups share a sequence, continue it without filling gaps. When a verified issue forms its own distinct workstream and the project requests issue-based groups, follow its established convention, such as `ext-<project>-<number>-<slug>`.
+Keep workstream groups directly under `<plan-root>`.
+
+- Name each new folder `<type>-<number> YYYY-MM-DD <slug>/` using its local creation date. Keep existing names and dates. Continue the project's group types and digit widths. Count dated and undated groups together and advance past the highest number without filling gaps.
+- Default to `theme-000 YYYY-MM-DD meta/` for a new maintenance group and `theme-001 YYYY-MM-DD <slug>/` for the first delivery group. Follow the task-zero requirements in `SKILL.md` and reuse any equivalent maintenance record.
+- When a verified issue warrants a separate group and the project uses issue identifiers, put the date after the complete identifier, as in `ext-DEMO-42 2026-12-19 shell-tools/`. Issue numbers stay outside the local sequence.
+- Reuse the group that owns the work. Track each distinct substantial goal in a separate `plan-<nn> <description>.md` and have workers share the plan for their assignment. Add a group only for a distinct, lasting responsibility.
+- When the work shows that a group's responsibility is broader than first understood, update its execution state, plans, memory index, goals and owner instructions as needed. Preserve its identity and history. The user's accepted scope and permissions still apply.
 
 Keep `EXEC_STATE.md` at the group root. Put each numbered plan in `backlog/`, `active/`, or `completed/` according to its actual state. Preserve abandoned plans in `archived/`. Create a status folder only when a plan belongs there.
 

@@ -5,13 +5,17 @@ import argparse
 import os
 import re
 import sys
+from datetime import date
 from pathlib import Path
+from urllib.parse import quote
 from uuid import UUID
 
 ACTIVE_STATUSES = ("active", "backlog", "completed")
 ALL_STATUSES = (*ACTIVE_STATUSES, "archived")
-GROUP_PATTERN = re.compile(r"^([A-Za-z][A-Za-z0-9_]*)-(\d+)-.+$")
-EXTERNAL_GROUP_PATTERN = re.compile(r"^ext-[A-Za-z][A-Za-z0-9]*-\d+-.+$")
+# Count existing undated groups and new dated groups in the same sequence.
+GROUP_SUFFIX = r"(?:-| [0-9]{4}-[0-9]{2}-[0-9]{2} ).+$"
+GROUP_PATTERN = re.compile(r"^([A-Za-z][A-Za-z0-9_]*)-(\d+)" + GROUP_SUFFIX)
+EXTERNAL_GROUP_PATTERN = re.compile(r"^ext-[A-Za-z][A-Za-z0-9]*-\d+" + GROUP_SUFFIX)
 PLAN_PATTERN = re.compile(r"^plan-(\d+)\s+.+\.md$")
 GROUP_TYPE_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 SLUG_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
@@ -91,7 +95,7 @@ def next_group_name(plan_root: Path, group_type: str, slug: str, digits: int | N
                 highest_number = max(highest_number, int(match.group(2)))
                 number_width = max(number_width, len(match.group(2)))
     width = digits if digits is not None else number_width or 3
-    return f"{group_type}-{highest_number + 1:0{width}d}-{slug}"
+    return f"{group_type}-{highest_number + 1:0{width}d} {date.today().isoformat()} {slug}"
 
 
 def next_plan_path(group_root: Path, description: str, status: str) -> Path:
@@ -218,7 +222,7 @@ def root_readme(plan_root: Path, group_name: str) -> str:
         f"# {plan_root.name}\n\n"
         "[Allowed owner threads](OWNERS.md)\n\n"
         f"## {group_heading}\n\n"
-        f"- [{group_name}]({group_name}/EXEC_STATE.md)\n"
+        f"- [{group_name}]({quote(group_name)}/EXEC_STATE.md)\n"
     )
 
 
@@ -229,8 +233,8 @@ def project_memory(group_name: str, plan_path: Path) -> str:
         "## Project Map\n\n"
         "- [Owner entry point](README.md): project overview and top-level records.\n"
         "- [Allowed owner threads](OWNERS.md): verified owner membership and authorization.\n"
-        f"- [Current execution]({group_name}/EXEC_STATE.md): current workstream state.\n"
-        f"- [Current plan]({plan_path.relative_to(plan_path.parents[2])}): accepted work and verification.\n\n"
+        f"- [Current execution]({quote(group_name)}/EXEC_STATE.md): current workstream state.\n"
+        f"- [Current plan]({quote(plan_path.relative_to(plan_path.parents[2]).as_posix())}): accepted work and verification.\n\n"
         "## Memory Index\n\n"
         "- Add links to durable findings in `_owner/memory/` when they become useful.\n\n"
         "## Audit\n\n"

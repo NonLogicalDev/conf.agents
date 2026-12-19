@@ -25,7 +25,7 @@ A simple direct task does not need a plan merely to satisfy this rule.
 
 ## Current Themes
 
-- [<Theme name>](theme-001-<slug>/EXEC_STATE.md): <current state and next action>.
+- [<Theme name>](theme-001%202026-12-19%20shell-tools/EXEC_STATE.md): <current state and next action>.
 
 ## Useful Owner Documents
 
@@ -59,7 +59,7 @@ Read and audit it before substantive owner work starts or resumes. Re-dream it a
 - **Outcome:** Users can safely import and migrate their settings.
 - **Priorities:** Preserve saved values and support reliable imports.
 - **Workstreams:**
-  - [settings modernization](theme-001-settings-modernization/EXEC_STATE.md): Import supported settings and preserve existing values.
+  - [settings modernization](theme-001%202026-12-19%20settings-modernization/EXEC_STATE.md): Import supported settings and preserve existing values.
 ```
 
 Keep the file short enough to use directly with `/goal`. Update it when the goal, mission priorities, or workstream links change, not when the project's status changes.

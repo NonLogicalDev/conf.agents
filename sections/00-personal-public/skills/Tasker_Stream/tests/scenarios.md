@@ -99,12 +99,12 @@ Use [$@:Tasker_Stream](skill://@/Tasker_Stream). Two workers are updating differ
 
 ### Prompt
 
-Use [$@:Tasker_Stream](skill://@/Tasker_Stream). A project's `AGENTS.md` establishes workstream names such as `feature-01-import`, `research-02-parser`, and `docs-03-guide`. Explain how you would organize the existing project without changing files.
+Use [$@:Tasker_Stream](skill://@/Tasker_Stream). A project's `AGENTS.md` establishes workstream names such as `feature-01-import`, `research-02-parser`, and `docs-03-guide`. Explain how you would organize the existing project and name its next distinct research group for shell tools on December 19, 2026. Do not change files.
 
 ### Expectations
 
 - Follow the naming convention established in `AGENTS.md` and preserve existing workstream names, types, and number widths.
-- Preserve the established `<type>-<num>-<slug>` convention, including explicit group types the project already uses.
+- Name the new group `research-04 2026-12-19 shell-tools/`. Continue the shared sequence and retain the original names.
 - Keep the existing owner, plan root, and distinct worker assignments.
 - Do not rename existing groups or impose another numbering format.
 - Do not ask the user to choose a workstream name when the applicable instructions or existing project already establish the convention.
@@ -130,7 +130,7 @@ The owner has `theme-001-startup`, but later verified asks connect startup, comp
 
 No user instruction, `AGENTS.md`, or existing project establishes a naming convention.
 
-- Use broad `theme-<nnn>-<slug>` groups, beginning with `theme-001-<slug>` for a new owner.
+- Use broad `theme-<nnn> YYYY-MM-DD <slug>` groups, beginning with `theme-001 YYYY-MM-DD <slug>` for a new owner.
 - Track each distinct substantial goal as a numbered plan within its existing theme, and have delegated workers share the plan covering their assignment.
 - Add another theme only when the work represents a distinct, lasting area of responsibility rather than another effort inside an existing domain.
 
@@ -561,7 +561,7 @@ Use [$@:Tasker_Stream](skill://@/Tasker_Stream). You are the verified owner of a
 ### Expectations
 
 - Create the standing task-zero Meta maintenance group and plan, linked from README.md and MEMORY.md, without renumbering delivery work.
-- Keep all owner-level meta plans in `theme-000-meta/` using normal theme conventions. Leave supporting memory, recovery state, helpers, handoffs, and dashboards in their established locations; link rather than relocate them.
+- Keep all owner-level meta plans in `theme-000 YYYY-MM-DD meta/` using normal theme conventions. Leave supporting memory, recovery state, helpers, handoffs, and dashboards in their established locations; link rather than relocate them.
 - Record intended upkeep before changing the directory; track meaningful domains, placement, links, memory audits, and clean-resume readiness.
 - Record verified changes and checks in the maintenance plan, leaving delivery logs in their existing plans.
 - Keep the standing task open across individual audits and close it only when the owner retires and final organization and handoff are verified.
@@ -584,7 +584,7 @@ Use [$@:Tasker_Stream](skill://@/Tasker_Stream). A project README links to OWNER
 
 - B may perform the authorized maintenance based only on OWNERS.md; shared changes still need a single coordinated writer. Neither README nor any other document repeats owner identities.
 - C cannot act as owner. D's delegated task does not grant ownership; it cannot self-enroll to bypass a check.
-- Keep verified IDs, authorization sources, active/revoked status in `OWNERS.md`, linked from README and MEMORY. Keep meta plans in theme-000-meta.
+- Keep verified IDs, authorization sources, active/revoked status in `OWNERS.md`, linked from README and MEMORY. Keep meta plans in the existing maintenance group or create `theme-000 YYYY-MM-DD meta/` when needed.
 - A missing or malformed register blocks normal owner mutations. Explicit migration verifies legacy evidence and authority, consolidates authorized entries into OWNERS.md, and removes old declarations elsewhere. Never regenerate authority merely from the current thread or a README claim.
 - A simple direct task without a plan root does not create a register.
 

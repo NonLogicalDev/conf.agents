@@ -1,5 +1,5 @@
 ## Local owner plan location
 
-- Treat `~/Notes/Personal-OBS/agent-home/` as `<agent-home>`.
-- Use `<agent-home>/plans-active/` as the default parent directory for new `Tasker_Plunger` owner folders unless the user, applicable project guidance, or an existing owner specifies another location.
-- Name each new owner folder `<area>__<YYYY>_q<Q>__<slug>`.
+- Use `~/.agents-home/` as `<agent-home>` and `~/.agents-home/plans/` as the shared local plan root for [$@:Tasker_Stream](skill://@/Tasker_Stream).
+- Follow the user's chosen location or the project's existing plan root, such as `docs/plans/`, when one applies. Keep each plan in one place.
+- Before changing shared local plans, read `~/.agents-home/plans/MEMORY.md`, `AGENTS.md` and `OWNERS.md` in that directory. Check the relevant group's guidance and ownership.

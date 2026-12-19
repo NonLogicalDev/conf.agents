@@ -5,8 +5,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
+TODAY = date.today().isoformat()
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "plan.py"
 OWNER_THREAD_ID = "11111111-1111-4111-8111-111111111111"
 OTHER_THREAD_ID = "22222222-2222-4222-8222-222222222222"
@@ -292,7 +294,7 @@ class PlanHelperTests(unittest.TestCase):
         result = self.run_helper("next-group", self.plan_root, "task", "finish")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "task-005-finish")
+        self.assertEqual(result.stdout.strip(), f"task-005 {TODAY} finish")
 
     def test_next_group_defaults_to_theme_and_preserves_numeric_width(self) -> None:
         self.plan_root.mkdir()
@@ -302,13 +304,13 @@ class PlanHelperTests(unittest.TestCase):
         result = self.run_helper("next-group", self.plan_root, "finish")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "theme-08-finish")
+        self.assertEqual(result.stdout.strip(), f"theme-08 {TODAY} finish")
 
     def test_next_group_defaults_to_a_three_digit_theme_on_an_empty_root(self) -> None:
         result = self.run_helper("next-group", self.plan_root, "platform-maintenance")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "theme-001-platform-maintenance")
+        self.assertEqual(result.stdout.strip(), f"theme-001 {TODAY} platform-maintenance")
 
     def test_next_group_advances_existing_theme_numbers(self) -> None:
         self.plan_root.mkdir()
@@ -317,7 +319,24 @@ class PlanHelperTests(unittest.TestCase):
         result = self.run_helper("next-group", self.plan_root, "release-delivery")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "theme-002-release-delivery")
+        self.assertEqual(result.stdout.strip(), f"theme-002 {TODAY} release-delivery")
+
+    def test_next_group_counts_mixed_names_without_renaming_or_creating_folders(self) -> None:
+        self.plan_root.mkdir()
+        names = {
+            "epic-3 2026-07-05 developer-base-suite",
+            "task-1-prepare",
+            "ext-DEMO-99 2026-07-06 report",
+            "epic-8 unrelated",
+        }
+        for name in names:
+            (self.plan_root / name).mkdir()
+
+        result = self.run_helper("next-group", self.plan_root, "epic", "shell-tools")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), f"epic-4 {TODAY} shell-tools")
+        self.assertEqual({entry.name for entry in self.plan_root.iterdir()}, names)
 
     def test_next_group_accepts_explicit_digits_on_an_empty_root(self) -> None:
         self.plan_root.mkdir()
@@ -328,9 +347,9 @@ class PlanHelperTests(unittest.TestCase):
         )
 
         self.assertEqual(default_type.returncode, 0, default_type.stderr)
-        self.assertEqual(default_type.stdout.strip(), "theme-01-finish")
+        self.assertEqual(default_type.stdout.strip(), f"theme-01 {TODAY} finish")
         self.assertEqual(custom_type.returncode, 0, custom_type.stderr)
-        self.assertEqual(custom_type.stdout.strip(), "research-01-compare")
+        self.assertEqual(custom_type.stdout.strip(), f"research-01 {TODAY} compare")
 
     def test_next_group_accepts_custom_types_and_shares_local_numbers(self) -> None:
         self.plan_root.mkdir()
@@ -341,7 +360,7 @@ class PlanHelperTests(unittest.TestCase):
         result = self.run_helper("next-group", self.plan_root, "feature", "add-search")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "feature-008-add-search")
+        self.assertEqual(result.stdout.strip(), f"feature-008 {TODAY} add-search")
 
     def test_next_group_preserves_existing_numeric_width(self) -> None:
         self.plan_root.mkdir()
@@ -352,7 +371,7 @@ class PlanHelperTests(unittest.TestCase):
         result = self.run_helper("next-group", self.plan_root, "review", "verify-search")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "review-10-verify-search")
+        self.assertEqual(result.stdout.strip(), f"review-10 {TODAY} verify-search")
 
     def test_next_plan_checks_every_status_directory(self) -> None:
         group_root = self.plan_root / "epic-001-refresh"
@@ -411,16 +430,16 @@ class PlanHelperTests(unittest.TestCase):
             owner_readme.read_text(encoding="utf-8"), "Keep the existing owner notes.\n"
         )
         self.assertEqual(
-            plan_path, self.plan_root / "epic-001-add-search" / "backlog" / "plan-01 Add search.md"
+            plan_path, self.plan_root / f"epic-001 {TODAY} add-search" / "backlog" / "plan-01 Add search.md"
         )
         self.assertTrue(plan_path.is_file())
 
         for folder in ("docs", "artifacts", "handoff", "memory", "tools", "state"):
             self.assertFalse((owner_root / folder).exists(), folder)
-        self.assertTrue((self.plan_root / "epic-001-add-search" / "backlog").is_dir())
-        self.assertFalse((self.plan_root / "epic-001-add-search" / "active").exists())
-        self.assertFalse((self.plan_root / "epic-001-add-search" / "completed").exists())
-        self.assertTrue((self.plan_root / "epic-001-add-search" / "EXEC_STATE.md").is_file())
+        self.assertTrue((self.plan_root / f"epic-001 {TODAY} add-search" / "backlog").is_dir())
+        self.assertFalse((self.plan_root / f"epic-001 {TODAY} add-search" / "active").exists())
+        self.assertFalse((self.plan_root / f"epic-001 {TODAY} add-search" / "completed").exists())
+        self.assertTrue((self.plan_root / f"epic-001 {TODAY} add-search" / "EXEC_STATE.md").is_file())
         self.assertEqual(list(owner_root.glob("wart.*.md")), [])
 
     def test_create_group_accepts_custom_group_type(self) -> None:
@@ -429,7 +448,7 @@ class PlanHelperTests(unittest.TestCase):
         self.assertEqual(
             plan_path,
             self.plan_root
-            / "research-001-compare-options"
+            / f"research-001 {TODAY} compare-options"
             / "active"
             / "plan-01 Compare options.md",
         )
@@ -598,7 +617,7 @@ class PlanHelperTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         plan_path = Path(result.stdout.strip())
         self.assertEqual(
-            plan_path, self.plan_root / "theme-001-add-search" / "backlog" / "plan-01 Add search.md"
+            plan_path, self.plan_root / f"theme-001 {TODAY} add-search" / "backlog" / "plan-01 Add search.md"
         )
         self.assertTrue(plan_path.is_file())
         self.assertTrue((self.plan_root / "MEMORY.md").is_file())
@@ -617,7 +636,7 @@ class PlanHelperTests(unittest.TestCase):
         self.assertEqual(
             Path(second.stdout.strip()),
             self.plan_root
-            / "theme-002-release-delivery"
+            / f"theme-002 {TODAY} release-delivery"
             / "active"
             / "plan-01 Deliver the release.md",
         )
@@ -638,7 +657,7 @@ class PlanHelperTests(unittest.TestCase):
         )
         self.assertEqual(
             [path.name for path in self.plan_root.iterdir() if path.is_dir()],
-            ["theme-001-platform-maintenance"],
+            [f"theme-001 {TODAY} platform-maintenance"],
         )
 
     def test_create_group_accepts_explicit_digits_on_an_empty_root(self) -> None:
@@ -649,7 +668,7 @@ class PlanHelperTests(unittest.TestCase):
         self.assertEqual(default_type.returncode, 0, default_type.stderr)
         self.assertEqual(
             Path(default_type.stdout.strip()),
-            self.plan_root / "theme-01-add-search" / "active" / "plan-01 Add search.md",
+            self.plan_root / f"theme-01 {TODAY} add-search" / "active" / "plan-01 Add search.md",
         )
 
         custom_root = Path(self.temporary.name) / "custom-plans"
@@ -660,7 +679,7 @@ class PlanHelperTests(unittest.TestCase):
         self.assertEqual(custom_type.returncode, 0, custom_type.stderr)
         self.assertEqual(
             Path(custom_type.stdout.strip()),
-            custom_root / "research-01-compare" / "active" / "plan-01 Compare options.md",
+            custom_root / f"research-01 {TODAY} compare" / "active" / "plan-01 Compare options.md",
         )
 
     def test_create_group_preserves_owner_instructions_legacy_prompt_and_prose(self) -> None:
@@ -757,7 +776,10 @@ class PlanHelperTests(unittest.TestCase):
         plan = plan_path.read_text(encoding="utf-8")
         memory = (self.plan_root / "MEMORY.md").read_text(encoding="utf-8")
 
-        self.assertIn("[task-001-first-task](task-001-first-task/EXEC_STATE.md)", root_readme)
+        group_link = f"task-001%20{TODAY}%20first-task"
+        self.assertIn(f"[task-001 {TODAY} first-task]({group_link}/EXEC_STATE.md)", root_readme)
+        self.assertIn(f"[Current execution]({group_link}/EXEC_STATE.md)", memory)
+        self.assertIn(f"[Current plan]({group_link}/active/plan-01%20First%20task.md)", memory)
         self.assertNotIn("Next action", root_readme)
         self.assertNotIn("## Purpose", root_readme)
 
@@ -788,7 +810,7 @@ class PlanHelperTests(unittest.TestCase):
 
         self.assertIn("## Current Themes", root_readme)
         self.assertIn(
-            "[theme-001-platform-maintenance](theme-001-platform-maintenance/EXEC_STATE.md)",
+            f"[theme-001 {TODAY} platform-maintenance](theme-001%20{TODAY}%20platform-maintenance/EXEC_STATE.md)",
             root_readme,
         )
 
