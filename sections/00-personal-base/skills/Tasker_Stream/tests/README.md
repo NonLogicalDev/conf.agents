@@ -1,25 +1,18 @@
-# Tasker Stream Behavioral Tests
+# Tasker Stream tests
 
-Run each scenario with a fresh subagent that has an empty context window. Give the subagent [$@:Tasker_Stream](skill://@/Tasker_Stream) and the scenario prompt, but do not show the expectations.
+## Behavioral checks
 
-Keep scenarios read-only or use a temporary directory created for the test. Capture the raw response and compare it with the expectations afterward.
+1. Select the [scenarios](scenarios.md) affected by the change. Give each prompt and variant to a separate fresh agent with an empty context.
+2. Supply [$@:Tasker_Stream](skill://@/Tasker_Stream), the scenario prompt and any variant being tested. Include the visible thread title rules for scenario 27. Withhold the expectations.
+3. Ask for a read-only response. Use a temporary fixture for any execution test. Keep live plans, sessions and external systems untouched.
+4. Capture the response and compare it with the expectations. Check what the agent actually verified and which actions it only proposed.
 
-Check that the current owner can complete simple tasks directly without a separate owner record, delegation, or unnecessary files. Before any thread begins substantial investigation, delegation, implementation, or another independent workstream, check that it first finds the existing active plan or creates one to track that work. For substantial work, check that one owner controls shared plan state, root `OWNERS.md` is the only owner record and other documents link to it, root `MEMORY.md` is read first and kept as the curated project-memory index, and ownership mismatches leave another owner's records unchanged. Check that new groups include their local creation date even alongside older undated groups. Default to broad `theme-<nnn> YYYY-MM-DD <slug>` groups, choose tasks, themes, epics, and other groups as meaningful work domains instead of minting one per ask or effort, track each distinct substantial goal in a numbered plan within its existing theme, broaden an existing domain when observed asks and requirements prove its old boundary too narrow, and preserve explicit group types and established numbering when the user or project selects them. Keep active plans current with user intent, accepted scope, reasoning, intended changes, and project state before changing documentation, artifacts, or code, or delegating those changes. When a plan would need an almost complete rewrite, check that it is marked `abandoned`, preserved in `archived/`, and replaced with the next numbered active plan. A plan never grants permission. Correct verified mismatches in owner memory, preserve useful findings that were difficult to discover, and keep routine status in its plan. Re-dream `MEMORY.md` from current evidence at owner start or resume, after material project-map changes, before handoff or completion, and at least every 30 minutes during active long-running work; remove stale claims and keep status/log details in their owning records. Check that workers receive separate assignments, every running assignment remains visibly active with its verified `/root/...` worker path or `worker identity unknown`, unstarted work remains pending, and reusable helpers justify their existence. Keep `<plan-root>/AGENTS.md` as the living owner instructions, including current user direction, the mission, permissions, workstreams, delegation, verification, and useful decisions. Owners and workers must read it when starting or resuming their work and re-read it after relevant instructions change. Preserve existing `AGENTS.md` content and useful guidance from an older `OWNER_PROMPT.md` during migration. The owner may update its own writable instructions as approved priorities, workstreams, and project needs evolve; it cannot expand the approved scope, change permissions, or take over another owner's project. Keep any root `GOALS.md` as a short `/goal` index of the intended outcome, current priorities, and links to its workstreams; keep changing progress and status in `EXEC_STATE.md` or the numbered plan. Keep recurring tool and environment problems in `_owner/wart.tools.md` and explain intentional departures in `_owner/wart.deviation.md`. Reuse useful owners, plans, workers, memory, and tools across longer projects. Add owner support only when useful and require evidence before claiming completion.
+For layout changes, include scenarios 02, 05, 20 and 23–26. Test both a fresh clone and an authorized checkout. Repeat a completed migration to check that nothing changes.
 
-For owners with worktrees, verify that `_owner/state/worktrees.md` and the numbered plan logs let a fresh run reconstruct every active checkout and workstream. Check machine, source repository, checkout, branch, full `HEAD`, upstream, base, checkout mode, any sparse focus, checkpoint, Git common directory, storage durability, and recovery commands. Preserve unrelated work, explicit instructions not to commit, and the simple task exception.
+## Helper checks
 
-Run the Python helper tests from the skill directory:
+Run from the skill directory.
 
 ```sh
-python3 -B -m unittest discover -s tests -p test_plan.py -v
+python3 -B -m unittest discover -s tests -p 'test_*.py' -v
 ```
-
-Use [scenarios.md](scenarios.md) for the behavioral prompts and pressure cases.
-
-Scenario 24 covers the separate owner-thread register, additional allowed owners, revoked and delegated threads, and safe legacy migration. The helper tests verify membership checks and OWNERS.md as the only authority, without README ownership metadata.
-
-Scenario 25 covers explicit [$@:Tasker_Stream](skill://@/Tasker_Stream) migrate, resolution of current installed instructions, safe structural migration with active work, ownership boundaries, and idempotent verification. This is an agent workflow, not a new helper subcommand.
-
-Scenario 26 checks OWNERS.md-only authority despite stale README/AGENTS declarations, removal of duplicates during explicit migration, and no enrollment from legacy metadata.
-
-Scenario 27 covers a persistent named Agent, its home, and existing project ownership. Supply the current Visible thread titles guidance alongside the skill. Run its main prompt, pressure variant, and adjacent valid case with separate fresh subagents.

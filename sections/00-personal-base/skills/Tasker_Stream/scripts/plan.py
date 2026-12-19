@@ -5,6 +5,7 @@ import argparse
 import os
 import re
 import sys
+import tempfile
 from datetime import date
 from pathlib import Path
 from urllib.parse import quote
@@ -20,6 +21,9 @@ PLAN_PATTERN = re.compile(r"^plan-(\d+)\s+.+\.md$")
 GROUP_TYPE_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 SLUG_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 OWNER_THREAD_PREFIX = "codex://threads/"
+LOCAL_REGISTER = Path("_context/local/sessions.md")
+PROJECT_MEMORY = Path("_context/MEMORY.md")
+TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 STATUS_PATTERNS = (
     re.compile(r"^\s*(?:-\s*)?status:\s*([A-Za-z_-]+)\b", re.IGNORECASE),
     re.compile(r"^\s*(?:-\s*)?\*\*status:\*\*\s*([A-Za-z_-]+)\b", re.IGNORECASE),
@@ -41,7 +45,7 @@ STATUS_NAMES = {
 
 
 def existing_directory(path: Path) -> None:
-    if path.exists() and not path.is_dir():
+    if path.is_symlink() or (path.exists() and not path.is_dir()):
         raise ValueError(f"expected a directory: {path}")
 
 
@@ -117,20 +121,26 @@ def next_plan_path(group_root: Path, description: str, status: str) -> Path:
 
 
 def write_if_missing(path: Path, contents: str) -> None:
-    if path.exists():
-        if not path.is_file():
+    if path.exists() or path.is_symlink():
+        if path.is_symlink() or not path.is_file():
             raise ValueError(f"expected a regular file: {path}")
         return
-    path.write_text(contents, encoding="utf-8")
+    with path.open("x", encoding="utf-8") as stream:
+        stream.write(contents)
 
 
 def normalize_owner_thread(value: str) -> str:
+    # Other runtimes supply their own verified, opaque session identifier.
+    if not value.startswith("codex:") and re.fullmatch(
+        r"[a-z][a-z0-9+.-]*://(?:sessions|threads)/[A-Za-z0-9][A-Za-z0-9._~-]*", value
+    ):
+        return value
     thread_id = value.removeprefix(OWNER_THREAD_PREFIX)
     try:
         identifier = UUID(thread_id)
     except (AttributeError, ValueError) as error:
         raise ValueError(
-            f"invalid owner thread: {value!r}; expected a UUID or codex://threads/<uuid>"
+            f"invalid owner thread: {value!r}; expected a UUID or runtime session URI"
         ) from error
     return f"{OWNER_THREAD_PREFIX}{identifier}"
 
@@ -149,25 +159,36 @@ def current_owner_thread(owner_thread: str | None, *, required: bool = False) ->
     return configured or current
 
 
-def read_owner_threads(plan_root: Path) -> set[str] | None:
-    """Read the allowlist without rewriting its prose or granting membership."""
-    path = plan_root / "OWNERS.md"
-    if not path.exists() and not path.is_symlink():
-        return None
-    if not path.is_file():
-        raise ValueError(f"expected a regular file: {path}")
-    lines = path.read_text(encoding="utf-8").splitlines()
+def register_path(root: Path) -> Path:
+    """Select exactly one layout without inferring membership from shared prose."""
+    for path in (root, root / "_context", root / "_context/local"):
+        existing_directory(path)
+    local = root / LOCAL_REGISTER
+    legacy = root / "OWNERS.md"
+    memory = root / PROJECT_MEMORY
+    for path in (legacy, local, memory, root / "MEMORY.md"):
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise ValueError(f"expected a regular file: {path}")
+    if (memory.exists() or local.exists()) and (legacy.exists() or (root / "MEMORY.md").exists()):
+        raise ValueError("ambiguous owner layout: resolve legacy and current records before continuing")
+    return local if memory.exists() or local.exists() else legacy
+
+
+def parse_register(path: Path, lines: list[str]) -> dict[str, tuple[int, str, str]]:
+    """Map identities to source lines, status and authorization without losing prose."""
     sections = [index for index, line in enumerate(lines) if line.strip() == "## Owners"]
     if len(sections) != 1:
         raise ValueError(f"invalid owner register: expected one ## Owners section: {path}")
     rows = []
-    for line in lines[sections[0] + 1 :]:
+    for index in range(sections[0] + 1, len(lines)):
+        line = lines[index]
         if re.match(r"^#{1,6}\s", line):
             break
         if line.strip():
-            rows.append(line.strip())
+            rows.append(index)
 
-    def cells(row: str) -> list[str]:
+    def cells(index: int) -> list[str]:
+        row = lines[index].strip()
         if not row.startswith("|") or not row.endswith("|"):
             raise ValueError(f"invalid owner register table row: {path}: {row!r}")
         values = [value.strip() for value in row[1:-1].split("|")]
@@ -179,31 +200,44 @@ def read_owner_threads(plan_root: Path) -> set[str] | None:
         raise ValueError(f"invalid owner register table header: {path}")
     if not all(re.fullmatch(r":?-{3,}:?", value) for value in cells(rows[1])):
         raise ValueError(f"invalid owner register table separator: {path}")
-    seen: set[str] = set()
-    active: set[str] = set()
+    entries = {}
     for row in rows[2:]:
         thread, status, authorization = cells(row)
-        if not thread.startswith(OWNER_THREAD_PREFIX) or normalize_owner_thread(thread) != thread:
+        if normalize_owner_thread(thread) != thread:
             raise ValueError(f"invalid owner register thread: {path}: {thread!r}")
-        if thread in seen:
+        if thread in entries:
             raise ValueError(f"duplicate owner register thread: {path}: {thread}")
         if status not in ("active", "revoked"):
             raise ValueError(f"invalid owner register status: {path}: {status!r}")
         if not authorization:
             raise ValueError(f"missing owner register authorization: {path}: {thread}")
-        seen.add(thread)
-        if status == "active":
-            active.add(thread)
-    return active
+        entries[thread] = (row, status, authorization)
+    if not any(status == "active" for _, status, _ in entries.values()):
+        raise ValueError(f"owner register has no active owners: {path.name}")
+    return entries
 
 
-def check_owner_membership(current_thread: str | None, active: set[str]) -> None:
-    if not active:
-        raise ValueError("owner register has no active owners: OWNERS.md")
-    if current_thread and current_thread not in active:
-        raise ValueError(
-            f"owner thread mismatch: current thread {current_thread} is not active in OWNERS.md"
-        )
+def read_register(path: Path, current: str | None = None) -> list[str]:
+    if not path.exists():
+        raise ValueError(f"missing owner register: {path}")
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    entries = parse_register(path, lines)
+    if current and (current not in entries or entries[current][1] != "active"):
+        raise ValueError(f"owner thread mismatch: current thread {current} is not active in {path.name}")
+    return lines
+
+
+def require_owner(plan_root: Path, owner_thread: str | None) -> None:
+    path = register_path(plan_root)
+    read_register(path, current_owner_thread(owner_thread, required=True))
+    if path.name == "sessions.md" and not (plan_root / PROJECT_MEMORY).is_file():
+        raise ValueError(f"missing project MEMORY.md: {plan_root / PROJECT_MEMORY}")
+
+
+def validate_authorization(text: str) -> str:
+    if not text.strip() or "|" in text or text.splitlines() != [text]:
+        raise ValueError("authorization must be a single nonempty table cell")
+    return text.strip()
 
 
 def owner_register(owner_thread: str, authorization: str) -> str:
@@ -216,55 +250,90 @@ def owner_register(owner_thread: str, authorization: str) -> str:
     )
 
 
-def root_readme(plan_root: Path, group_name: str) -> str:
-    group_heading = "Current Themes" if group_name.startswith("theme-") else "Current Groups"
-    return (
-        f"# {plan_root.name}\n\n"
-        "[Allowed owner threads](OWNERS.md)\n\n"
-        f"## {group_heading}\n\n"
-        f"- [{group_name}]({quote(group_name)}/EXEC_STATE.md)\n"
-    )
+def create_register(root: Path, current: str, reason: str) -> None:
+    path = root / LOCAL_REGISTER
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8") as stream:
+        stream.write(owner_register(current, reason))
 
 
-def project_memory(group_name: str, plan_path: Path) -> str:
-    return (
-        "# Project Memory\n\n"
-        "Read this file first when starting or resuming owner work. Re-dream it from current evidence instead of trusting it blindly.\n\n"
-        "## Project Map\n\n"
-        "- [Owner entry point](README.md): project overview and top-level records.\n"
-        "- [Allowed owner threads](OWNERS.md): verified owner membership and authorization.\n"
-        f"- [Current execution]({quote(group_name)}/EXEC_STATE.md): current workstream state.\n"
-        f"- [Current plan]({quote(plan_path.relative_to(plan_path.parents[2]).as_posix())}): accepted work and verification.\n\n"
-        "## Memory Index\n\n"
-        "- Add links to durable findings in `_owner/memory/` when they become useful.\n\n"
-        "## Audit\n\n"
-        "- Last re-dreamed: not yet audited against current project evidence.\n"
-        "- Next audit trigger: owner resume, material project-map change, handoff, completion, or 30 minutes of active work.\n"
-    )
+def initialize(root: Path, owner_thread: str | None, authorization: str) -> None:
+    existing_directory(root)
+    current = current_owner_thread(owner_thread, required=True)
+    reason = validate_authorization(authorization)
+    if root.exists() and any(root.iterdir()):
+        raise ValueError(f"init requires an empty plan root: {root}")
+    files = {
+        "README.md": (TEMPLATES / "project-readme.md").read_text(encoding="utf-8"),
+        "AGENTS.md": (TEMPLATES / "project-agents.md").read_text(encoding="utf-8"),
+        PROJECT_MEMORY: (TEMPLATES / "memory.md").read_text(encoding="utf-8"),
+        ".gitignore": "/_context/local/\n",
+    }
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "_context").mkdir()
+    for name, text in files.items():
+        with (root / name).open("x", encoding="utf-8") as stream:
+            stream.write(text)
+    create_register(root, current, reason)
 
 
-def execution_state(group_name: str, description: str, status: str) -> str:
-    return (
-        f"# {group_name}\n\n"
-        "## Goal\n\n"
-        f"{description}\n\n"
-        "## Current State\n\n"
-        f"- Status: {status}\n"
-        f"- Next action: Continue {description}.\n"
-    )
+def private_directory_ignored(root: Path) -> bool:
+    path = root / ".gitignore"
+    if path.is_symlink() or not path.is_file():
+        return False
+    return any(line in ("/_context/local/", "_context/local/") for line in path.read_text(encoding="utf-8").splitlines())
+
+
+def manage_owner(args: argparse.Namespace) -> None:
+    root = args.plan_root
+    path = register_path(root)
+    if args.action == "show":
+        print("".join(read_register(path)), end="")
+        return
+    if path != root / LOCAL_REGISTER or not (root / PROJECT_MEMORY).is_file():
+        raise ValueError("migrate the legacy root before editing session membership")
+    current = current_owner_thread(args.owner_thread, required=True)
+    target = normalize_owner_thread(args.session) if args.session else current
+    reason = validate_authorization(args.authorization)
+    if args.action == "register" and args.bootstrap:
+        if path.exists() or current != target or path.parent.exists():
+            raise ValueError("bootstrap is only for the assigned current session in a fresh clone")
+        for file in (root / "README.md", root / "AGENTS.md", root / ".gitignore"):
+            if file.is_symlink() or not file.is_file():
+                raise ValueError(f"expected a regular file: {file}")
+        if not private_directory_ignored(root):
+            raise ValueError("ignore /_context/local/ before registering sessions")
+        create_register(root, current, reason)
+        return
+
+    lines = read_register(path, current)
+    original = "".join(lines)
+    entries = parse_register(path, lines)
+    status = "active" if args.action == "register" else "revoked"
+    if target in entries:
+        index, previous, basis = entries[target]
+        if status == previous:
+            raise ValueError(f"{target} is already {status}")
+        lines[index] = f"| {target} | {status} | {basis} → {status}: {reason} |\n"
+    elif status == "active":
+        index = max(row for row, _, _ in entries.values())
+        lines[index] = lines[index].rstrip("\n") + "\n"
+        lines.insert(index + 1, f"| {target} | active | {reason} |\n")
+    else:
+        raise ValueError(f"unknown session: {target}")
+    parse_register(path, lines)  # Never revoke the final active assignment.
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as tmp:
+        tmp.writelines(lines)
+    try:
+        if path != register_path(root) or path.read_text(encoding="utf-8") != original:
+            raise ValueError("the session register changed during this operation")
+        os.replace(tmp.name, path)
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
 
 
 def plan_contents(description: str, status: str) -> str:
-    return (
-        f"# {description}\n\n"
-        f"Status: {status}\n\n"
-        "## Purpose\n\n"
-        f"{description}\n\n"
-        "## Scope\n\n"
-        "- Record the accepted work and important exclusions.\n\n"
-        "## Completion Criteria\n\n"
-        "- [ ] Record the outcome and the evidence that will prove it.\n"
-    )
+    return f"# {description}\n\n## Goal\n\n{description}\n\n## Work\n\n- [ ] Verify the requested outcome.\n"
 
 
 def create_group(
@@ -279,36 +348,24 @@ def create_group(
     existing_directory(plan_root)
     description = validate_description(description)
     group_name = next_group_name(plan_root, group_type, slug, digits)
-    expected_owner = current_owner_thread(owner_thread, required=True)
-    if expected_owner is None:
-        raise ValueError("owner thread unavailable")
-
+    new = not plan_root.exists() or not any(plan_root.iterdir())
+    if new:
+        initialize(plan_root, owner_thread, "Verified calling thread created this new owner root.")
+    require_owner(plan_root, owner_thread)
     readme_path = plan_root / "README.md"
-    if (readme_path.exists() or readme_path.is_symlink()) and not readme_path.is_file():
-        raise ValueError(f"expected a regular file: {readme_path}")
-    active_owners = read_owner_threads(plan_root)
-    if active_owners is not None:
-        check_owner_membership(expected_owner, active_owners)
-    elif plan_root.exists() and any(plan_root.iterdir()):
-        # Legacy declarations need explicit migration; they cannot grant membership.
-        raise ValueError(f"missing owner register: {plan_root / 'OWNERS.md'}; migrate existing owner records first")
-
-    plan_root.mkdir(parents=True, exist_ok=True)
-    write_if_missing(readme_path, root_readme(plan_root, group_name))
-    if active_owners is None:
-        write_if_missing(
-            plan_root / "OWNERS.md",
-            owner_register(expected_owner, "Verified calling thread created this new owner root."),
-        )
-
+    write_if_missing(readme_path, f"# {plan_root.name}\n")
     group_root = plan_root / group_name
     group_root.mkdir()
     (group_root / status).mkdir()
-
-    write_if_missing(group_root / "EXEC_STATE.md", execution_state(group_name, description, status))
     plan_path = next_plan_path(group_root, description, status)
+    plan_link = quote(plan_path.relative_to(group_root).as_posix())
     write_if_missing(plan_path, plan_contents(description, status))
-    write_if_missing(plan_root / "MEMORY.md", project_memory(group_name, plan_path))
+    write_if_missing(group_root / "README.md", f"# {group_name}\n\n{description}\n\n[Project plans](../README.md) · [Current work](STATE.md)\n")
+    write_if_missing(group_root / "STATE.md", f"# Current work\n\n- [Plan 01]({plan_link}) — {description}\n")
+    template = (TEMPLATES / "project-readme.md").read_text(encoding="utf-8")
+    if new or readme_path.read_text(encoding="utf-8") == template:
+        with readme_path.open("a", encoding="utf-8") as stream:
+            stream.write(f"\n- [{group_name}]({quote(group_name)}/README.md)\n")
     return plan_path
 
 
@@ -324,14 +381,18 @@ def recorded_status(path: Path) -> str | None:
 def looks_like_group(path: Path) -> bool:
     if GROUP_PATTERN.fullmatch(path.name) or EXTERNAL_GROUP_PATTERN.fullmatch(path.name):
         return True
-    if (path / "EXEC_STATE.md").exists():
+    if (path / "EXEC_STATE.md").exists() or (path / "STATE.md").exists():
         return True
     return any((path / status).exists() for status in ALL_STATUSES)
 
 
-def check_group(group_root: Path, errors: list[str]) -> int:
-    if not (group_root / "EXEC_STATE.md").is_file():
-        errors.append(f"missing execution state: {group_root / 'EXEC_STATE.md'}")
+def check_group(group_root: Path, errors: list[str], modern: bool) -> int:
+    if modern and (group_root / "EXEC_STATE.md").exists():
+        errors.append(f"resolve competing execution records: {group_root}")
+    if modern and not (group_root / "README.md").is_file():
+        errors.append(f"missing group README.md: {group_root}")
+    if not (group_root / "STATE.md").is_file() and (modern or not (group_root / "EXEC_STATE.md").is_file()):
+        errors.append(f"missing execution state: {group_root / 'STATE.md'}")
 
     for plan in group_root.glob("plan-*.md"):
         errors.append(f"plan must be inside its status directory: {plan}")
@@ -369,7 +430,7 @@ def check_group(group_root: Path, errors: list[str]) -> int:
     return plan_count
 
 
-def doctor(plan_root: Path, owner_thread: str | None = None) -> int:
+def doctor(plan_root: Path, owner_thread: str | None = None, check_owner: bool = False) -> int:
     errors: list[str] = []
     warnings: list[str] = []
     group_count = 0
@@ -378,12 +439,6 @@ def doctor(plan_root: Path, owner_thread: str | None = None) -> int:
     if not plan_root.is_dir():
         print(f"ERROR: missing plan root: {plan_root}")
         return 1
-
-    expected_owner: str | None = None
-    try:
-        expected_owner = current_owner_thread(owner_thread)
-    except ValueError as error:
-        errors.append(str(error))
 
     readme_path = plan_root / "README.md"
     if not readme_path.is_file():
@@ -398,19 +453,24 @@ def doctor(plan_root: Path, owner_thread: str | None = None) -> int:
         for line in readme_path.read_text(encoding="utf-8", errors="replace").splitlines()
     ):
         warnings.append(
-            f"legacy owner_thread in README.md; migrate the declaration to OWNERS.md and remove it from README.md: {readme_path}"
+            f"legacy owner_thread in README.md; verify the assignment before migrating and remove it from README.md: {readme_path}"
         )
 
+    modern = (plan_root / PROJECT_MEMORY).is_file() or (plan_root / LOCAL_REGISTER).exists()
     try:
-        active_owners = read_owner_threads(plan_root)
-        if active_owners is None:
-            errors.append(f"missing owner register: {plan_root / 'OWNERS.md'}; migrate existing owner records first")
-        else:
-            check_owner_membership(expected_owner, active_owners)
+        path = register_path(plan_root)
+        if check_owner or owner_thread is not None:
+            require_owner(plan_root, owner_thread)
+        elif path.exists():
+            read_register(path)
     except (OSError, ValueError) as error:
         errors.append(str(error))
 
-    memory_path = plan_root / "MEMORY.md"
+    if modern and not private_directory_ignored(plan_root):
+        errors.append(f"missing ignore rule for /_context/local/ in {plan_root / '.gitignore'}")
+    if modern and not (plan_root / "AGENTS.md").is_file():
+        errors.append(f"missing project AGENTS.md: {plan_root}")
+    memory_path = plan_root / (PROJECT_MEMORY if modern else "MEMORY.md")
     if readme_path.is_file() and not memory_path.is_file():
         errors.append(f"missing project MEMORY.md: {memory_path}")
 
@@ -420,7 +480,7 @@ def doctor(plan_root: Path, owner_thread: str | None = None) -> int:
         if not looks_like_group(entry):
             continue
         group_count += 1
-        plan_count += check_group(entry, errors)
+        plan_count += check_group(entry, errors, modern)
 
     for warning in warnings:
         print(f"WARNING: {warning}")
@@ -438,9 +498,28 @@ def argument_parser() -> argparse.ArgumentParser:
 
     doctor_command = commands.add_parser("doctor", help="check a plan home without changing it")
     doctor_command.add_argument("plan_root", type=Path)
-    doctor_command.add_argument(
-        "--owner-thread", help="expected owner thread UUID or codex://threads/<uuid>"
-    )
+    doctor_command.add_argument("--check-owner", action="store_true")
+    doctor_command.add_argument("--owner-thread", help="also check session authorization")
+
+    init = commands.add_parser("init", help="initialize a new, empty project plan root")
+    init.add_argument("plan_root", type=Path)
+    init.add_argument("--owner-thread")
+    init.add_argument("--authorization", default="Verified calling thread created this new owner root.")
+
+    owner = commands.add_parser("owner", help="inspect or maintain local assignments")
+    actions = owner.add_subparsers(dest="action", required=True)
+    for action in ("show", "register", "revoke"):
+        command = actions.add_parser(action)
+        command.add_argument("plan_root", type=Path)
+        if action == "show":
+            continue
+        if action == "register":
+            command.add_argument("session", nargs="?", help="defaults to the verified current session")
+            command.add_argument("--bootstrap", action="store_true", help="register an assigned owner in a fresh clone")
+        else:
+            command.add_argument("session")
+        command.add_argument("--owner-thread", help="current runtime session")
+        command.add_argument("--authorization", required=True, help="basis for this assignment change")
 
     next_group_command = commands.add_parser(
         "next-group", help="print the next theme or explicitly chosen group name"
@@ -465,9 +544,17 @@ def argument_parser() -> argparse.ArgumentParser:
     next_plan_command.add_argument("description")
     next_plan_command.add_argument("--status", choices=ALL_STATUSES, default="active")
 
-    create_group_command = commands.add_parser(
-        "create-group", help="create a root index and one theme or chosen group"
-    )
+    group = commands.add_parser("group")
+    actions = group.add_subparsers(dest="action", required=True)
+    for command in (actions.add_parser("create"), commands.add_parser("create-group")):
+        add_group_options(command)
+
+    import operations
+    operations.add_commands(commands)
+    return parser
+
+
+def add_group_options(create_group_command: argparse.ArgumentParser) -> None:
     create_group_command.add_argument("plan_root", type=Path)
     create_group_command.add_argument(
         "type_or_slug",
@@ -489,10 +576,8 @@ def argument_parser() -> argparse.ArgumentParser:
         help="set the group number width; new themes default to three digits",
     )
     create_group_command.add_argument(
-        "--owner-thread", help="owner thread UUID or codex://threads/<uuid>"
+        "--owner-thread", help="current runtime session URI or Codex UUID"
     )
-
-    return parser
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -501,7 +586,14 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if arguments.command == "doctor":
-            return doctor(arguments.plan_root, arguments.owner_thread)
+            return doctor(arguments.plan_root, arguments.owner_thread, arguments.check_owner)
+        if arguments.command == "init":
+            initialize(arguments.plan_root, arguments.owner_thread, arguments.authorization)
+            print(arguments.plan_root)
+            return 0
+        if arguments.command == "owner":
+            manage_owner(arguments)
+            return 0
         if arguments.command == "next-group":
             if arguments.slug is None:
                 group_type = "theme"
@@ -514,7 +606,7 @@ def main(argv: list[str] | None = None) -> int:
         if arguments.command == "next-plan":
             print(next_plan_path(arguments.group_root, arguments.description, arguments.status))
             return 0
-        if arguments.command == "create-group":
+        if arguments.command in ("create-group", "group"):
             if arguments.description is None:
                 group_type = "theme"
                 slug = arguments.type_or_slug
@@ -535,13 +627,13 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
             return 0
+        import operations
+        return operations.dispatch(arguments)
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
 
-    parser.error(f"unknown command: {arguments.command}")
-    return 2
-
 
 if __name__ == "__main__":
+    sys.dont_write_bytecode = True
     raise SystemExit(main())

@@ -21,6 +21,8 @@ class PlanHelperTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.plan_root = Path(self.temporary.name) / "project-plans"
+        self.register = self.plan_root / "_context/local/sessions.md"
+        self.memory = self.plan_root / "_context/MEMORY.md"
 
     def run_helper(
         self, *arguments: str | Path, environment: dict[str, str | None] | None = None
@@ -60,7 +62,7 @@ class PlanHelperTests(unittest.TestCase):
         }
 
     def write_register(self, rows: str) -> Path:
-        path = self.plan_root / "OWNERS.md"
+        path = self.register if self.memory.exists() else self.plan_root / "OWNERS.md"
         path.write_text(
             "# Owner threads\n\nKeep this introduction.\n\n## Owners\n\n"
             "| Thread | Status | Authorization |\n| --- | --- | --- |\n"
@@ -69,25 +71,25 @@ class PlanHelperTests(unittest.TestCase):
         )
         return path
 
-    def test_new_owner_bootstraps_root_register(self) -> None:
+    def test_new_owner_bootstraps_local_register(self) -> None:
         self.create_group()
 
-        register = (self.plan_root / "OWNERS.md").read_text(encoding="utf-8")
+        register = self.register.read_text(encoding="utf-8")
 
         self.assertIn("## Owners", register)
         self.assertIn("| Thread | Status | Authorization |", register)
         self.assertIn(f"| {OWNER_THREAD} | active | Verified calling thread", register)
-        self.assertFalse((self.plan_root / "_owner").exists())
-        for name in ("README.md", "MEMORY.md"):
-            self.assertIn("[Allowed owner threads](OWNERS.md)", (self.plan_root / name).read_text())
-        self.assertNotIn("\\n", (self.plan_root / "MEMORY.md").read_text())
+        self.assertTrue(self.register.is_file())
+        for name in ("README.md", "AGENTS.md", "_context/MEMORY.md"):
+            self.assertNotIn(OWNER_THREAD, (self.plan_root / name).read_text())
+        self.assertNotIn("\\n", self.memory.read_text())
 
     def test_empty_existing_root_can_become_new_owner(self) -> None:
         self.plan_root.mkdir()
 
         self.create_group()
 
-        self.assertTrue((self.plan_root / "OWNERS.md").is_file())
+        self.assertTrue(self.register.is_file())
 
     def test_allowed_member_preserves_readme_and_register(self) -> None:
         self.create_group()
@@ -102,7 +104,7 @@ class PlanHelperTests(unittest.TestCase):
             environment={"CODEX_THREAD_ID": OTHER_THREAD_ID},
         )
         inspect = self.run_helper(
-            "doctor", self.plan_root, environment={"CODEX_THREAD_ID": OTHER_THREAD_ID}
+            "doctor", self.plan_root, "--check-owner", environment={"CODEX_THREAD_ID": OTHER_THREAD_ID}
         )
 
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -122,11 +124,11 @@ class PlanHelperTests(unittest.TestCase):
                     environment={"CODEX_THREAD_ID": OTHER_THREAD_ID},
                 )
                 inspect = self.run_helper(
-                    "doctor", self.plan_root, environment={"CODEX_THREAD_ID": OTHER_THREAD_ID}
+                    "doctor", self.plan_root, "--check-owner", environment={"CODEX_THREAD_ID": OTHER_THREAD_ID}
                 )
 
                 self.assertEqual(result.returncode, 1)
-                self.assertIn("not active in OWNERS.md", result.stderr)
+                self.assertIn("not active in sessions.md", result.stderr)
                 self.assertEqual(inspect.returncode, 1)
                 self.assertEqual(self.snapshot(), before)
 
@@ -173,7 +175,7 @@ class PlanHelperTests(unittest.TestCase):
 
     def test_invalid_register_structure_is_rejected_without_mutation(self) -> None:
         self.create_group()
-        register = self.plan_root / "OWNERS.md"
+        register = self.register
         for contents in (
             "", "# Owners\n", "## Owners\n",
             "## Owners\n| Thread | Authorization | Status |\n| --- | --- | --- |\n",
@@ -192,7 +194,7 @@ class PlanHelperTests(unittest.TestCase):
 
     def test_register_directory_is_rejected_without_mutation(self) -> None:
         self.create_group()
-        register = self.plan_root / "OWNERS.md"
+        register = self.register
         register.unlink()
         register.mkdir()
         before = self.snapshot()
@@ -207,7 +209,7 @@ class PlanHelperTests(unittest.TestCase):
 
     def test_matching_legacy_readme_cannot_bootstrap_register(self) -> None:
         self.create_group()
-        (self.plan_root / "OWNERS.md").unlink()
+        self.register.unlink()
         (self.plan_root / "README.md").write_text(
             f'---\nowner_thread: "{OWNER_THREAD}"\n---\n', encoding="utf-8"
         )
@@ -221,7 +223,7 @@ class PlanHelperTests(unittest.TestCase):
 
     def test_legacy_other_thread_cannot_bootstrap_register(self) -> None:
         self.create_group()
-        (self.plan_root / "OWNERS.md").unlink()
+        self.register.unlink()
         before = self.snapshot()
 
         result = self.run_helper(
@@ -235,12 +237,12 @@ class PlanHelperTests(unittest.TestCase):
 
     def test_doctor_reports_missing_register_without_writing_it(self) -> None:
         self.create_group()
-        (self.plan_root / "OWNERS.md").unlink()
+        self.register.unlink()
         before = self.snapshot()
 
-        result = self.run_helper("doctor", self.plan_root)
+        result = self.run_helper("doctor", self.plan_root, "--check-owner")
         other = self.run_helper(
-            "doctor", self.plan_root, environment={"CODEX_THREAD_ID": OTHER_THREAD_ID}
+            "doctor", self.plan_root, "--check-owner", environment={"CODEX_THREAD_ID": OTHER_THREAD_ID}
         )
 
         self.assertEqual(result.returncode, 1)
@@ -273,14 +275,14 @@ class PlanHelperTests(unittest.TestCase):
                     readme.unlink()
                 else:
                     readme.write_text(contents, encoding="utf-8")
-                register = (self.plan_root / "OWNERS.md").read_bytes()
+                register = self.register.read_bytes()
 
                 result = self.run_helper("create-group", self.plan_root, "second", "Second task")
                 inspect = self.run_helper("doctor", self.plan_root)
 
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(inspect.returncode, 0, inspect.stdout)
-                self.assertEqual((self.plan_root / "OWNERS.md").read_bytes(), register)
+                self.assertEqual(self.register.read_bytes(), register)
                 self.assertNotIn("owner_thread", readme.read_text(encoding="utf-8"))
                 if contents is not None:
                     self.assertEqual(readme.read_text(encoding="utf-8"), contents)
@@ -415,7 +417,7 @@ class PlanHelperTests(unittest.TestCase):
             f'---\nowner_thread: "{OWNER_THREAD}"\n---\n\nKeep the existing root index.\n',
             encoding="utf-8",
         )
-        owner_root = self.plan_root / "_owner"
+        owner_root = self.plan_root / "_context"
         owner_root.mkdir()
         owner_readme = owner_root / "README.md"
         owner_readme.write_text("Keep the existing owner notes.\n", encoding="utf-8")
@@ -439,7 +441,7 @@ class PlanHelperTests(unittest.TestCase):
         self.assertTrue((self.plan_root / f"epic-001 {TODAY} add-search" / "backlog").is_dir())
         self.assertFalse((self.plan_root / f"epic-001 {TODAY} add-search" / "active").exists())
         self.assertFalse((self.plan_root / f"epic-001 {TODAY} add-search" / "completed").exists())
-        self.assertTrue((self.plan_root / f"epic-001 {TODAY} add-search" / "EXEC_STATE.md").is_file())
+        self.assertTrue((self.plan_root / f"epic-001 {TODAY} add-search" / "STATE.md").is_file())
         self.assertEqual(list(owner_root.glob("wart.*.md")), [])
 
     def test_create_group_accepts_custom_group_type(self) -> None:
@@ -463,9 +465,9 @@ class PlanHelperTests(unittest.TestCase):
         self.create_group()
 
         readme = (self.plan_root / "README.md").read_text(encoding="utf-8")
-        register = (self.plan_root / "OWNERS.md").read_text(encoding="utf-8")
+        register = self.register.read_text(encoding="utf-8")
 
-        self.assertIn("[Allowed owner threads](OWNERS.md)", readme)
+        self.assertIn("(_context/MEMORY.md)", readme)
         self.assertNotIn("owner_thread", readme)
         self.assertNotIn(OWNER_THREAD, readme)
         self.assertIn(OWNER_THREAD, register)
@@ -484,7 +486,7 @@ class PlanHelperTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         readme = (self.plan_root / "README.md").read_text(encoding="utf-8")
         self.assertNotIn(OTHER_THREAD, readme)
-        self.assertIn(OTHER_THREAD, (self.plan_root / "OWNERS.md").read_text(encoding="utf-8"))
+        self.assertIn(OTHER_THREAD, self.register.read_text(encoding="utf-8"))
 
     def test_create_group_accepts_explicit_owner_uri_without_environment(self) -> None:
         result = self.run_helper(
@@ -500,7 +502,7 @@ class PlanHelperTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         readme = (self.plan_root / "README.md").read_text(encoding="utf-8")
         self.assertNotIn(OTHER_THREAD, readme)
-        self.assertIn(OTHER_THREAD, (self.plan_root / "OWNERS.md").read_text(encoding="utf-8"))
+        self.assertIn(OTHER_THREAD, self.register.read_text(encoding="utf-8"))
 
     def test_create_group_rejects_conflicting_explicit_owner(self) -> None:
         result = self.run_helper(
@@ -568,10 +570,10 @@ class PlanHelperTests(unittest.TestCase):
         before = self.snapshot()
 
         result = self.run_helper("create-group", self.plan_root, "second", "Second task")
-        inspect = self.run_helper("doctor", self.plan_root)
+        inspect = self.run_helper("doctor", self.plan_root, "--check-owner")
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("not active in OWNERS.md", result.stderr)
+        self.assertIn("not active in sessions.md", result.stderr)
         self.assertEqual(inspect.returncode, 1)
         self.assertEqual(self.snapshot(), before)
 
@@ -584,16 +586,16 @@ class PlanHelperTests(unittest.TestCase):
         before = self.snapshot()
 
         allowed = self.run_helper(
-            "doctor", self.plan_root, environment={"CODEX_THREAD_ID": OTHER_THREAD_ID}
+            "doctor", self.plan_root, "--check-owner", environment={"CODEX_THREAD_ID": OTHER_THREAD_ID}
         )
-        denied = self.run_helper("doctor", self.plan_root)
+        denied = self.run_helper("doctor", self.plan_root, "--check-owner")
 
         self.assertEqual(allowed.returncode, 0, allowed.stdout)
         self.assertEqual(denied.returncode, 1)
-        self.assertIn("not active in OWNERS.md", denied.stdout)
+        self.assertIn("not active in sessions.md", denied.stdout)
         for result in (allowed, denied):
             self.assertIn("WARNING: legacy owner_thread in README.md", result.stdout)
-            self.assertIn("migrate the declaration to OWNERS.md", result.stdout)
+            self.assertIn("verify the assignment before migrating", result.stdout)
         self.assertEqual(self.snapshot(), before)
 
     def test_duplicate_legacy_readme_identities_are_not_authoritative(self) -> None:
@@ -620,8 +622,8 @@ class PlanHelperTests(unittest.TestCase):
             plan_path, self.plan_root / f"theme-001 {TODAY} add-search" / "backlog" / "plan-01 Add search.md"
         )
         self.assertTrue(plan_path.is_file())
-        self.assertTrue((self.plan_root / "MEMORY.md").is_file())
-        self.assertFalse((self.plan_root / "_owner").exists())
+        self.assertTrue(self.memory.is_file())
+        self.assertTrue(self.register.is_file())
 
     def test_create_group_advances_existing_theme_numbers(self) -> None:
         first = self.run_helper(
@@ -656,7 +658,7 @@ class PlanHelperTests(unittest.TestCase):
             theme_root / "active" / "plan-02 Repair completion.md",
         )
         self.assertEqual(
-            [path.name for path in self.plan_root.iterdir() if path.is_dir()],
+            [path.name for path in self.plan_root.iterdir() if path.is_dir() and path.name != "_context"],
             [f"theme-001 {TODAY} platform-maintenance"],
         )
 
@@ -750,8 +752,8 @@ class PlanHelperTests(unittest.TestCase):
         plan_path = self.create_group()
 
         self.assertTrue(plan_path.is_file())
-        self.assertFalse((self.plan_root / "_owner").exists())
-        self.assertFalse((self.plan_root / "AGENTS.md").exists())
+        self.assertTrue(self.register.is_file())
+        self.assertTrue((self.plan_root / "AGENTS.md").is_file())
         self.assertFalse((self.plan_root / "OWNER_PROMPT.md").exists())
         self.assertFalse((self.plan_root / "PROSE_STEERING.md").exists())
         self.assertFalse((self.plan_root / "CHANGELOG.md").exists())
@@ -760,7 +762,7 @@ class PlanHelperTests(unittest.TestCase):
 
     def test_create_group_omits_empty_optional_plan_sections(self) -> None:
         plan_path = self.create_group()
-        execution_state = plan_path.parents[1] / "EXEC_STATE.md"
+        execution_state = plan_path.parents[1] / "STATE.md"
 
         self.assertNotIn("## Workstreams", execution_state.read_text(encoding="utf-8"))
         self.assertNotIn(
@@ -772,33 +774,26 @@ class PlanHelperTests(unittest.TestCase):
     def test_generated_documents_keep_distinct_responsibilities(self) -> None:
         plan_path = self.create_group()
         root_readme = (self.plan_root / "README.md").read_text(encoding="utf-8")
-        execution_state = (plan_path.parents[1] / "EXEC_STATE.md").read_text(encoding="utf-8")
+        execution_state = (plan_path.parents[1] / "STATE.md").read_text(encoding="utf-8")
         plan = plan_path.read_text(encoding="utf-8")
-        memory = (self.plan_root / "MEMORY.md").read_text(encoding="utf-8")
+        memory = self.memory.read_text(encoding="utf-8")
 
         group_link = f"task-001%20{TODAY}%20first-task"
-        self.assertIn(f"[task-001 {TODAY} first-task]({group_link}/EXEC_STATE.md)", root_readme)
-        self.assertIn(f"[Current execution]({group_link}/EXEC_STATE.md)", memory)
-        self.assertIn(f"[Current plan]({group_link}/active/plan-01%20First%20task.md)", memory)
+        group_readme = (plan_path.parents[1] / "README.md").read_text()
+        self.assertIn(f"[task-001 {TODAY} first-task]({group_link}/README.md)", root_readme)
+        self.assertIn("(STATE.md)", group_readme)
+        self.assertIn("(../README.md)", group_readme)
+        self.assertIn("(active/plan-01%20First%20task.md)", execution_state)
         self.assertNotIn("Next action", root_readme)
         self.assertNotIn("## Purpose", root_readme)
-
-        self.assertIn("- Status: active", execution_state)
-        self.assertIn("- Next action: Continue First task.", execution_state)
-
-        self.assertIn("Status: active", plan)
-        self.assertIn("## Purpose", plan)
-        self.assertIn("## Scope", plan)
-        self.assertIn("## Completion Criteria", plan)
+        self.assertNotIn("Status: active", plan)
+        self.assertIn("## Goal", plan)
+        self.assertIn("## Work", plan)
         self.assertNotIn("Next action", plan)
         self.assertNotIn("## Current State", plan)
-
-        self.assertIn("# Project Memory", memory)
-        self.assertIn("Read this file first", memory)
-        self.assertIn("## Project Map", memory)
-        self.assertIn("## Memory Index", memory)
-        self.assertIn("## Audit", memory)
+        self.assertIn("(../README.md)", memory)
         self.assertNotIn("## Current State", memory)
+        self.assertNotIn("First task", memory)
 
     def test_default_theme_root_index_names_current_themes(self) -> None:
         result = self.run_helper(
@@ -808,9 +803,9 @@ class PlanHelperTests(unittest.TestCase):
 
         root_readme = (self.plan_root / "README.md").read_text(encoding="utf-8")
 
-        self.assertIn("## Current Themes", root_readme)
+        self.assertIn("## Themes", root_readme)
         self.assertIn(
-            f"[theme-001 {TODAY} platform-maintenance](theme-001%20{TODAY}%20platform-maintenance/EXEC_STATE.md)",
+            f"[theme-001 {TODAY} platform-maintenance](theme-001%20{TODAY}%20platform-maintenance/README.md)",
             root_readme,
         )
 
@@ -824,7 +819,7 @@ class PlanHelperTests(unittest.TestCase):
 
     def test_doctor_reports_missing_project_memory(self) -> None:
         self.create_group()
-        (self.plan_root / "MEMORY.md").unlink()
+        self.memory.unlink()
 
         result = self.run_helper("doctor", self.plan_root)
 
@@ -860,7 +855,7 @@ class PlanHelperTests(unittest.TestCase):
         self.create_group()
 
         result = self.run_helper(
-            "doctor", self.plan_root, environment={"CODEX_THREAD_ID": OTHER_THREAD_ID}
+            "doctor", self.plan_root, "--check-owner", environment={"CODEX_THREAD_ID": OTHER_THREAD_ID}
         )
 
         self.assertEqual(result.returncode, 1)
@@ -909,7 +904,7 @@ class PlanHelperTests(unittest.TestCase):
 
     def test_doctor_accepts_partial_optional_owner_support(self) -> None:
         self.create_group()
-        (self.plan_root / "_owner" / "memory").mkdir(parents=True)
+        (self.plan_root / "_context" / "memory").mkdir(parents=True)
 
         result = self.run_helper("doctor", self.plan_root)
 
@@ -929,7 +924,7 @@ class PlanHelperTests(unittest.TestCase):
         self.plan_root.mkdir()
         (self.plan_root / "_index_.md").write_text("# Existing index\n", encoding="utf-8")
 
-        result = self.run_helper("doctor", self.plan_root)
+        result = self.run_helper("doctor", self.plan_root, "--check-owner")
 
         self.assertEqual(result.returncode, 1)
         self.assertIn("ERROR: missing owner register", result.stdout)
@@ -1022,6 +1017,79 @@ class PlanHelperTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertIn("digits must be a positive integer", result.stderr)
                 self.assertFalse(self.plan_root.exists())
+
+
+    def test_init_and_explicit_bootstrap_on_clean_clone(self) -> None:
+        self.assertEqual(self.run_helper("init", self.plan_root).returncode, 0)
+        self.assertEqual((self.plan_root / ".gitignore").read_text(), "/_context/local/\n")
+        self.assertFalse(any(self.plan_root.glob("theme-*")))
+        self.assertEqual(self.run_helper("init", self.plan_root).returncode, 1)
+        self.register.unlink()
+        self.register.parent.rmdir()
+        shared = self.plan_root / "_context/OWNERS.md"
+        shared.write_text("## Responsibilities\nMaintain the project.\n")
+        before = self.snapshot()
+        self.assertEqual(self.run_helper("doctor", self.plan_root).returncode, 0)
+        self.assertEqual(self.run_helper("doctor", self.plan_root, "--check-owner").returncode, 1)
+        args = ("owner", "register", self.plan_root, "--authorization", "Assigned in new clone")
+        self.assertEqual(self.run_helper(*args).returncode, 1)
+        self.assertEqual(self.run_helper(*args, OTHER_THREAD, "--bootstrap").returncode, 1)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(self.run_helper(*args, "--bootstrap").returncode, 0)
+        self.assertEqual(self.run_helper(*args, "--bootstrap").returncode, 1)
+        self.assertEqual(self.run_helper("doctor", self.plan_root, "--check-owner").returncode, 0)
+        self.assertNotIn(OWNER_THREAD, shared.read_text())
+
+    def test_runtime_sessions_and_revocation(self) -> None:
+        self.create_group()
+        session = "opencode://sessions/ses_23A"
+        register = ("owner", "register", self.plan_root, session, "--authorization")
+        revoke = ("owner", "revoke", self.plan_root, session, "--authorization")
+        self.assertEqual(self.run_helper(*register, "A | B").returncode, 1)
+        self.assertEqual(self.run_helper(*register, "Project assignment").returncode, 0)
+        self.assertEqual(self.run_helper(*register, "Repeated").returncode, 1)
+        args = ("group", "create", self.plan_root, "docs", "Write docs", "--owner-thread", session)
+        self.assertEqual(self.run_helper(*args).returncode, 1)
+        self.assertEqual(self.run_helper(*args, environment={"CODEX_THREAD_ID": None}).returncode, 0)
+        self.assertEqual(self.run_helper(*revoke, "Finished").returncode, 0)
+        show = self.run_helper("owner", "show", self.plan_root)
+        self.assertIn(f"| {session} | revoked | Project assignment", show.stdout)
+        self.assertIn("Finished", show.stdout)
+        before = self.snapshot()
+        self.assertEqual(self.run_helper(*args, environment={"CODEX_THREAD_ID": None}).returncode, 1)
+        self.assertEqual(self.run_helper(*register, "Claim", environment={"CODEX_THREAD_ID": OTHER_THREAD_ID}).returncode, 1)
+        self.assertEqual(self.run_helper("owner", "revoke", self.plan_root, OWNER_THREAD, "--authorization", "Retire").returncode, 1)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_conflicting_and_symlinked_registers_are_never_trusted(self) -> None:
+        self.create_group()
+        legacy = self.plan_root / "OWNERS.md"
+        legacy.write_bytes(self.register.read_bytes())
+        self.assertEqual(self.run_helper("doctor", self.plan_root).returncode, 1)
+        self.assertEqual(self.run_helper("create-group", self.plan_root, "extra", "Extra").returncode, 1)
+        legacy.unlink()
+        external = Path(self.temporary.name) / "other-register"
+        self.register.rename(external)
+        self.register.symlink_to(external)
+        self.assertEqual(self.run_helper("doctor", self.plan_root, "--check-owner").returncode, 1)
+        self.assertEqual(self.run_helper("create-group", self.plan_root, "extra", "Extra").returncode, 1)
+
+    def test_legacy_group_layout_is_accepted_only_in_a_legacy_root(self) -> None:
+        group = self.create_group().parents[1]
+        (group / "README.md").unlink()
+        (group / "STATE.md").rename(group / "EXEC_STATE.md")
+        invalid = self.run_helper("doctor", self.plan_root)
+        self.assertEqual(invalid.returncode, 1)
+        self.assertIn("missing group README.md", invalid.stdout)
+        self.assertIn("missing execution state", invalid.stdout)
+        self.memory.rename(self.plan_root / "MEMORY.md")
+        self.register.rename(self.plan_root / "OWNERS.md")
+        before = self.snapshot()
+        self.assertEqual(self.run_helper("doctor", self.plan_root, "--check-owner").returncode, 0)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(self.run_helper("create-group", self.plan_root, "extra", "Extra").returncode, 0)
+        self.assertFalse(self.register.exists())
+        self.assertFalse(self.memory.exists())
 
 
 if __name__ == "__main__":

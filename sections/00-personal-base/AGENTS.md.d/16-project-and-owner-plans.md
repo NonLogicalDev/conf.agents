@@ -6,18 +6,19 @@ Use `<agent-home>` for the agent home configured by the user or project. Use the
 <agent-home>/
 ├── plans-active/
 │   └── <project-or-owner-name>/
-│       └── _owner/
+│       └── _context/
 └── plans-archive/
     └── <project-or-owner-name>/
-        └── _owner/
+        └── _context/
 ```
 
-`<plan-root>/_owner/` is the optional folder for owner support files.
+Keep shared project knowledge in `<plan-root>/_context/`. Keep session identifiers and checkout paths in its Git-ignored `local/` directory.
 
 - Use [$@:Tasker_Stream](skill://@/Tasker_Stream) when one owner coordinates subagents or maintains shared project context. Follow that skill for owner plans, workstreams, structure, and execution.
 - Name a new owner `<project>__YYYY-qN__<slug>` using the verified project and the year and quarter when the work began. Keep an existing owner's name and history when the quarter changes.
 - In every project, name new workstream folders `<type>-<number> YYYY-MM-DD <slug>/`. Use the local creation date and keep it fixed. For example, after `theme-008-nightfire/`, create `theme-009 2026-12-19 shell-tools/` for a group started on December 19, 2026.
   - Preserve existing folder names. Continue the project's group types, numbering and digit widths across dated and undated folders. Leave owner names and plan filenames unchanged.
+  - Give each theme a `README.md` for its purpose and a `STATE.md` for current work. Add a theme-specific `AGENTS.md` only when it needs extra instructions.
   - Encode spaces as `%20` in Markdown link destinations.
 - When a group represents an issue:
   - Use a verified existing ticket's actual team key and number.
