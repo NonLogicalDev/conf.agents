@@ -1,3 +1,2 @@
-# Thread identities and machine-specific checkout details stay local.
-/OWNERS.md
-/_owner/state/worktrees.md
+# Keep runtime identities and checkout details private.
+/_context/local/

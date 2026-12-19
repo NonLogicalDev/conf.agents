@@ -15,3 +15,4 @@ Keep the project map and plan links usable when sections, skills or workstreams 
 ## Work log
 
 - 2026-12-19 — Created the project map, local ownership records and standing plan. The plan helper reported no errors or warnings. All 18 local links resolved.
+- 2026-12-19 — Consolidated durable project knowledge in `_context/`. Kept session and recovery files private. Added stable theme introductions and linked current work from each.
