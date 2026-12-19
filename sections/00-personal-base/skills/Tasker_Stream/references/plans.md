@@ -10,7 +10,7 @@ python3 -B scripts/plan.py group create "$ROOT" shell-tools "Configure shells"
 python3 -B scripts/plan.py status "$ROOT"
 ```
 
-Use the actual assignment in place of the example. Initialization creates a [project index](../templates/project-readme.md), [project rules](../templates/project-agents.md), [memory](../templates/memory.md), a Git ignore rule and a private register. It creates no theme. Group creation prints the first plan's path. The helper links the first theme in an untouched index. Add later themes to the index yourself, preserving existing entries.
+Use the actual assignment in place of the example. Initialization creates a [project index](../templates/project-readme.md), [project rules](../templates/project-agents.md), [memory](../templates/memory.md), and a private register. It sets up [ignore rules](ownership.md#private-files) when the plans are under version control. It creates no theme. Group creation prints the first plan's path. The helper links the first theme in an untouched index. Add later themes to the index yourself, preserving existing entries.
 
 ## Themes
 

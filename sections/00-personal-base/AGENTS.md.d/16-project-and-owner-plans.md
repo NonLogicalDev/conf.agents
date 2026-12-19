@@ -12,7 +12,7 @@ Use `<agent-home>` for the agent home configured by the user or project. Use the
         └── _context/
 ```
 
-Keep shared project knowledge in `<plan-root>/_context/`. Keep session identifiers and checkout paths in its Git-ignored `local/` directory.
+Keep shared project knowledge in `<plan-root>/_context/`. Keep session identifiers and checkout paths in `_context/local/`. If a version control system tracks the plans, exclude that directory using its ignore rules.
 
 - Use [$@:Tasker_Stream](skill://@/Tasker_Stream) when one owner coordinates subagents or maintains shared project context. Follow that skill for owner plans, workstreams, structure, and execution.
 - Name a new owner `<project>__YYYY-qN__<slug>` using the verified project and the year and quarter when the work began. Keep an existing owner's name and history when the quarter changes.

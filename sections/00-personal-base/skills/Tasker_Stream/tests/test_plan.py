@@ -1021,7 +1021,7 @@ class PlanHelperTests(unittest.TestCase):
 
     def test_init_and_explicit_bootstrap_on_clean_clone(self) -> None:
         self.assertEqual(self.run_helper("init", self.plan_root).returncode, 0)
-        self.assertEqual((self.plan_root / ".gitignore").read_text(), "/_context/local/\n")
+        self.assertFalse((self.plan_root / ".gitignore").exists())
         self.assertFalse(any(self.plan_root.glob("theme-*")))
         self.assertEqual(self.run_helper("init", self.plan_root).returncode, 1)
         self.register.unlink()

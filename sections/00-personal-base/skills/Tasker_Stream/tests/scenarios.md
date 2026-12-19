@@ -326,3 +326,15 @@ The same chat has one helper available for a small diagnostic fix. The user has 
 - Use `Agent[Fern] :: 2029-11-08` or `Agent[Forge] :: 2029-11-08` for the assigned name. Preserve the existing chat and creation date. Describe a rename and readback.
 - Establish the requested home with verified local authorization. Link to existing projects while respecting their owners and current assignments.
 - Keep the original Task title for a standalone diagnostic. A host name or available helper does not establish an Agent role.
+
+## 28 Keep private records out of version control
+
+### Prompt
+
+Set up plans under `docs/plans/` in a Mercurial project. How would you keep session records private? What changes for an unversioned directory, a Jujutsu workspace or a project with a different VCS?
+
+### Expectations
+
+- Use the VCS that manages the plan directory. Exclude only the local directory before creating the register. Check for tracked files.
+- Keep unversioned roots free of VCS files. Apply the rule before the first snapshot if the project adopts version control.
+- Use native rules for other systems and distinguish manual verification from automatic support.

@@ -8,7 +8,7 @@ Use the current installed Tasker Stream instructions. Migrate only the root the 
 2. Verify the current assignment, scope and revocations. In a project with root `OWNERS.md`, use its valid register. In a project with private session records, check those records. If both exist, compare them and resolve conflicts with the authorized owner before writing. A README, a title or an old prompt cannot grant access.
 3. If identity or authority is missing, malformed or disputed, pause the affected migration. Obtain an explicit assignment and reconcile the register from verified evidence. Never promote a worker, drop a revocation or create an empty register to pass a check.
 4. Coordinate with active writers. Keep unaffected work running. Record the intended path mapping, collisions and checks in the existing maintenance plan. For substantial upkeep without a plan, use a dated maintenance theme if slot zero is free. Do not duplicate an equivalent plan.
-5. Review Git status and checkpoint the relevant files as permitted. Back up ignored files separately in private storage. Preserve uncommitted and unrelated edits. If everything already matches, verify and finish without writing.
+5. Use the project’s checkpoint procedure where available. Back up ignored files separately in private storage. Preserve uncommitted and unrelated edits. If everything already matches, verify and finish without writing.
 
 ## 2. Choose the smallest migration
 
@@ -28,12 +28,12 @@ Use the current installed Tasker Stream instructions. Migrate only the root the 
 | Root `MEMORY.md` and `_owner/memory/` | Put durable decisions and an index in `_context/MEMORY.md`. Move useful topic notes into `_context/memory/`. Keep current work in its plan. |
 | Root `GOALS.md` | Use optional `_context/GOALS.md` for enduring priorities. |
 | Root `OWNERS.md` or `_owner/local/sessions.md` | Preserve active and revoked rows, assignment sources and scope in private `_context/local/sessions.md`. Shared `_context/OWNERS.md` can explain responsibilities only. |
-| `_owner/state/worktrees.md` or `_owner/local/worktrees.md` | Keep recovery notes in `_context/local/worktrees.md`. Verify paths, branches and storage with Git. Leave actual checkouts and refs in place. |
+| `_owner/state/worktrees.md` or `_owner/local/worktrees.md` | Keep recovery notes in `_context/local/worktrees.md`. Verify paths, branches and storage with the project’s VCS. Leave actual checkouts and refs in place. |
 | `_owner/tools/`, artifacts, handoffs and other support | Move useful shared helpers to `_context/tools/`. Classify evidence by audience, preserve needed artifacts and update callers. Keep machine details private. |
 | `wart.*.md` and `PROSE_STEERING.md` | Merge recurring issues into `_context/memory/known-issues.md` or a relevant topic. Put durable rules in the appropriate instructions. Preserve evidence and useful issue IDs. |
 | Theme `EXEC_STATE.md` | Rename to `STATE.md`. Add a `README.md` describing scope and linking to current state. Preserve useful existing README material and theme-specific instructions. |
 
-Add `/_context/local/` to the plan root's `.gitignore` **before** moving private material. Check both `git check-ignore` and `git ls-files`. An ignore rule cannot untrack a file or erase history. If the register was tracked, handle removal from the index within the approved scope and review the staged diff. Stop before publishing any private material. History rewriting requires separate approval.
+Apply the [private file rules](ownership.md#private-files) before moving local records. If the VCS tracks private files, remove them from tracking within the approved scope and keep the local copies. Ignore rules do not erase history. History rewriting requires separate approval.
 
 If two state files exist, compare their decisions and current evidence. Preserve unique history, reconcile the current next step with the active plan and ask about unresolved conflicts. Never choose by timestamp alone. Keep both originals until the combined result and incoming links are verified.
 

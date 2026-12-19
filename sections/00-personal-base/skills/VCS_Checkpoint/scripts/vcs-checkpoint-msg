@@ -2,30 +2,24 @@
 set -eu
 
 usage() {
-  printf 'Usage: git-checkpoint-save [--role ROLE] [--subject-only] [NOTE]\n' >&2
+  printf 'Usage: vcs-checkpoint-msg [--role ROLE] [NOTE]\n' >&2
   exit 2
 }
 
-role=agent
+role=manual
 note=
 has_note=false
-subject_only=false
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --role)
       [ "$#" -ge 2 ] || usage
       role=$2
       case "$role" in
-        ''|-*) usage ;;
+        ""|-*) usage ;;
       esac
       shift
       ;;
-    --subject-only)
-      subject_only=true
-      ;;
-    -*)
-      usage
-      ;;
+    -*) usage ;;
     *)
       [ "$has_note" = false ] || usage
       note=$1
@@ -35,13 +29,12 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 
+case "$role$note" in
+  *'
+'*|*"$(printf '\r')"*) usage ;;
+esac
+
 if [ -z "$note" ]; then
   note=$(date '+%Y-%d-%mT%H-%M-%S')
 fi
-subject="checkpoint:$role - $note"
-
-if [ "$subject_only" = true ]; then
-  printf '%s\n' "$subject"
-else
-  exec git commit -m "$subject"
-fi
+printf 'checkpoint:%s - %s\n' "$role" "$note"

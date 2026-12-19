@@ -11,6 +11,9 @@ from pathlib import Path
 from urllib.parse import quote
 from uuid import UUID
 
+sys.dont_write_bytecode = True
+from privacy import empty_root, protect_local
+
 ACTIVE_STATUSES = ("active", "backlog", "completed")
 ALL_STATUSES = (*ACTIVE_STATUSES, "archived")
 # Count existing undated groups and new dated groups in the same sequence.
@@ -261,27 +264,20 @@ def initialize(root: Path, owner_thread: str | None, authorization: str) -> None
     existing_directory(root)
     current = current_owner_thread(owner_thread, required=True)
     reason = validate_authorization(authorization)
-    if root.exists() and any(root.iterdir()):
+    if not empty_root(root):
         raise ValueError(f"init requires an empty plan root: {root}")
     files = {
         "README.md": (TEMPLATES / "project-readme.md").read_text(encoding="utf-8"),
         "AGENTS.md": (TEMPLATES / "project-agents.md").read_text(encoding="utf-8"),
         PROJECT_MEMORY: (TEMPLATES / "memory.md").read_text(encoding="utf-8"),
-        ".gitignore": "/_context/local/\n",
     }
     root.mkdir(parents=True, exist_ok=True)
+    protect_local(root, setup=True)
     (root / "_context").mkdir()
     for name, text in files.items():
         with (root / name).open("x", encoding="utf-8") as stream:
             stream.write(text)
     create_register(root, current, reason)
-
-
-def private_directory_ignored(root: Path) -> bool:
-    path = root / ".gitignore"
-    if path.is_symlink() or not path.is_file():
-        return False
-    return any(line in ("/_context/local/", "_context/local/") for line in path.read_text(encoding="utf-8").splitlines())
 
 
 def manage_owner(args: argparse.Namespace) -> None:
@@ -295,14 +291,13 @@ def manage_owner(args: argparse.Namespace) -> None:
     current = current_owner_thread(args.owner_thread, required=True)
     target = normalize_owner_thread(args.session) if args.session else current
     reason = validate_authorization(args.authorization)
+    protect_local(root)
     if args.action == "register" and args.bootstrap:
         if path.exists() or current != target or path.parent.exists():
             raise ValueError("bootstrap is only for the assigned current session in a fresh clone")
-        for file in (root / "README.md", root / "AGENTS.md", root / ".gitignore"):
+        for file in (root / "README.md", root / "AGENTS.md"):
             if file.is_symlink() or not file.is_file():
                 raise ValueError(f"expected a regular file: {file}")
-        if not private_directory_ignored(root):
-            raise ValueError("ignore /_context/local/ before registering sessions")
         create_register(root, current, reason)
         return
 
@@ -348,7 +343,7 @@ def create_group(
     existing_directory(plan_root)
     description = validate_description(description)
     group_name = next_group_name(plan_root, group_type, slug, digits)
-    new = not plan_root.exists() or not any(plan_root.iterdir())
+    new = empty_root(plan_root)
     if new:
         initialize(plan_root, owner_thread, "Verified calling thread created this new owner root.")
     require_owner(plan_root, owner_thread)
@@ -466,8 +461,11 @@ def doctor(plan_root: Path, owner_thread: str | None = None, check_owner: bool =
     except (OSError, ValueError) as error:
         errors.append(str(error))
 
-    if modern and not private_directory_ignored(plan_root):
-        errors.append(f"missing ignore rule for /_context/local/ in {plan_root / '.gitignore'}")
+    if modern:
+        try:
+            protect_local(plan_root)
+        except (ValueError, OSError) as error:
+            errors.append(str(error))
     if modern and not (plan_root / "AGENTS.md").is_file():
         errors.append(f"missing project AGENTS.md: {plan_root}")
     memory_path = plan_root / (PROJECT_MEMORY if modern else "MEMORY.md")
@@ -635,5 +633,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.dont_write_bytecode = True
     raise SystemExit(main())

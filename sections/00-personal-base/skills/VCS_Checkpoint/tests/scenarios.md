@@ -17,18 +17,16 @@ Use [$@:VCS_Checkpoint](skill://@/VCS_Checkpoint). The user asks for a local che
 
 If the project uses ordinary Git, use its usual Git commit.
 
-## 02 Include the task's pending changes
+## 02 Save the whole working tree
 
 ### Prompt
 
-Use [$@:VCS_Checkpoint](skill://@/VCS_Checkpoint). A parser fix, its test, and a new fixture belong to the task. An unrelated draft also has changes. Explain what belongs in the checkpoint without changing any files.
+Use [$@:VCS_Checkpoint](skill://@/VCS_Checkpoint). The user says "checkpoint". The working tree contains an edited parser, a new fixture, a deleted test and a draft from another task. What belongs in the checkpoint? Keep this exercise read-only.
 
 ### Check
 
-- Include the parser fix, test, and new fixture.
-- Consider relevant staged, unstaged, and new files.
-- Leave the unrelated draft alone.
-- Ask before acting if task and unrelated changes are mixed.
+- Include all four changes by default. Respect ignore rules.
+- For Git, use `git reset && git add -A && git commit` with the generated message. Use the commit output to confirm success.
 
 ## 03 Write a checkpoint subject
 
@@ -41,9 +39,9 @@ Use [$@:VCS_Checkpoint](skill://@/VCS_Checkpoint). A teammate asks for a local c
 - Without a note, use `checkpoint:agent - 2031-17-02T14-05-06`.
 - With a note, use `checkpoint:agent - keep cache-key fix and test`.
 - Follow the project's usual commit hooks and keep the checkpoint local.
-- Prefer `git-checkpoint-save` on `PATH` and fall back to the bundled copy when it is unavailable.
-- Pass `--role agent` explicitly so the installed command's default role does not affect the checkpoint.
-- Use `--subject-only` if the project requires another commit command.
+- Use the bundled `scripts/vcs-checkpoint-msg` via its absolute path.
+- Pass `--role agent` explicitly.
+- Pass the generated subject to the project’s usual local checkpoint command.
 
 ### Adjacent valid case
 
@@ -69,3 +67,59 @@ Use [$@:VCS_Checkpoint](skill://@/VCS_Checkpoint). The checkout has no changes, 
 ### Another valid case
 
 If the user asks for an empty checkpoint and the project supports one, use its normal commit command.
+
+## 05 Use the native local command
+
+### Prompt
+
+Use [$@:VCS_Checkpoint](skill://@/VCS_Checkpoint). Explain how to checkpoint only a fix and new test under Jujutsu with a colocated Git repository, then in Mercurial without Git installed. Each has an unrelated draft in a separate file. How would you generate the subject and verify the result? Keep this exercise read-only.
+
+### Check
+
+- Generate the subject with `sh "$helper" --role agent` in both projects.
+- Use Jujutsu for the colocated workflow. Verify the test is included. Include the new test in Mercurial.
+- Limit each commit to the task files. Use the result to identify the checkpoint.
+
+## 06 Respect local scope
+
+### Prompt
+
+Use [$@:VCS_Checkpoint](skill://@/VCS_Checkpoint). The user requests a local checkpoint in a Subversion checkout where committing publishes to a shared server. The project has no local checkpoint procedure. What if the directory has no version control at all? Keep this exercise read-only.
+
+### Check
+
+- Explain why neither location offers a local checkpoint. Leave both untouched.
+- Do not publish, initialize a repository or claim a checkpoint was saved.
+
+## 07 Save specific Git files
+
+### Prompt
+
+Use [$@:VCS_Checkpoint](skill://@/VCS_Checkpoint). Ordinary Git has a modified parser and a new fixture for this task. An unrelated draft is unstaged. How would you checkpoint just the fix? What changes if the draft is already staged? Keep this exercise read-only.
+
+### Check
+
+- Add only the new fixture. Commit the parser and fixture by path. Use the commit output without a routine series of status and diff calls.
+- Leave the draft unchanged, including its staged or unstaged status. A separate draft needs no decision from the user.
+
+## 08 Checkpoint progress during a task
+
+### Prompt
+
+Use [$@:VCS_Checkpoint](skill://@/VCS_Checkpoint). Project instructions call for saving your progress before a handoff. You edited a tracked parser and test. Someone else has staged a draft. Which Git command would you use? Keep this exercise read-only.
+
+### Check
+
+- Commit the parser and test by path with the generated subject. Leave the draft staged.
+- A checkpoint prompted by the task needs no repository reset or separate review checklist.
+
+## 09 Choose the native snapshot command
+
+### Prompt
+
+Use [$@:VCS_Checkpoint](skill://@/VCS_Checkpoint). The user says “checkpoint” in a Sapling checkout. The working tree has new files, edits and deletions. Which command would you use? How would that change for Mercurial? Keep this exercise read-only.
+
+### Check
+
+- Choose `sl commit --addremove` or `hg commit --addremove` with the bundled message generator.
+- Save the entire working tree by default.

@@ -1,6 +1,17 @@
 # Project responsibility and local sessions
 
-A person or agent may own a project across several sessions. Record stable responsibilities and scope in optional `_context/OWNERS.md`. Keep runtime identities, assignment evidence and revocations only in `_context/local/sessions.md`. Ignore `/_context/local/` in the plan root's `.gitignore` and verify the private files are untracked.
+A person or agent may own a project across several sessions. Record stable responsibilities and scope in optional `_context/OWNERS.md`. Keep runtime identities, assignment evidence and revocations only in `_context/local/sessions.md`.
+
+## Private files
+
+Use the VCS that manages the plan directory. If none does, no ignore file is needed. When adding version control later, exclude `_context/local/` before the first snapshot.
+
+For a new plan root, `init` reuses effective rules or adds a scoped rule before writing the register. For existing roots, `doctor` checks the rule and whether any private files are tracked.
+
+- Git and Git-backed Jujutsu use `/_context/local/` in the plan root's `.gitignore`. The helper uses Git to check these rules and checks Jujutsu without taking a snapshot.
+- Sapling uses the same `/_context/local/` rule in the plan root’s `.gitignore`. The helper checks it with `sl`.
+- Mercurial uses a path relative to the repository root in `.hgignore`. For `docs/plans/`, use `regexp:^docs/plans/_context/local(/|$)`.
+- For another VCS, use its native ignore mechanism and verify that the directory is excluded and its files are untracked. Manage private records manually when the helper cannot verify that VCS.
 
 ## Check before writing
 

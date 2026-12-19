@@ -18,6 +18,7 @@ class OperationTests(unittest.TestCase):
         self.repo = Path(temp.name)
         self.root = self.repo / "docs/plans"
         self.session = "11111111-1111-4111-8111-111111111111"
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=self.repo, check=True)
         self.cli("init", self.root)
         self.first = Path(self.cli("group", "create", self.root, "shells", "Set up shells"))
         self.theme = self.first.parents[1]
@@ -81,7 +82,6 @@ class OperationTests(unittest.TestCase):
         def git(*args):
             return subprocess.check_output(["git", *args], cwd=self.repo, text=True).strip()
 
-        git("init", "-q", "-b", "main")
         git("-c", "user.name=Example", "-c", "user.email=test@example.org",
             "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "Initial")
         git("worktree", "add", "-q", "--detach", "second tree")
