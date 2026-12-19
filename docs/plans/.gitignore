@@ -1,0 +1,3 @@
+# Thread identities and machine-specific checkout details stay local.
+/OWNERS.md
+/_owner/state/worktrees.md
