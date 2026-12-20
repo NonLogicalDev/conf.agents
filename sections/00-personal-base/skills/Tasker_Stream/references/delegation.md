@@ -7,3 +7,5 @@
 - Check returned changes against the assignment and verify the combined outcome. A worker report alone cannot establish completion.
 
 A handoff needs the accepted goal, relevant plan, current checkpoint, verification limits and next action. Keep temporary worker identities out of published records.
+
+Workers report [assumptions and conditions](assumptions.md) they relied on, introduced or changed, including the source and originating chat when known. The owner preserves attribution and checks which constraints still apply before handoff.

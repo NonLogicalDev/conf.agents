@@ -328,7 +328,9 @@ def manage_owner(args: argparse.Namespace) -> None:
 
 
 def plan_contents(description: str, status: str) -> str:
-    return f"# {description}\n\n## Goal\n\n{description}\n\n## Work\n\n- [ ] Verify the requested outcome.\n"
+    template = (TEMPLATES / "plan.md").read_text(encoding="utf-8")
+    title = template.replace("# Plan title", f"# {description}", 1)
+    return title.replace("Describe the outcome and what would prove it.", description)
 
 
 def create_group(

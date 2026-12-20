@@ -23,11 +23,15 @@ Decide which responsibility owns the change before allocating a number. Related 
 
 ## Plans
 
+Maintain [assumptions, conditions and rules](assumptions.md) in every numbered plan. Replace the initial reminder before relying on the plan.
+
 Set `THEME` to the actual theme directory. Use [the plan template](../templates/plan.md) for manual creation. The helper scans every status folder for the highest plan number.
 
 ```sh
 python3 -B scripts/plan.py next-plan "$THEME" "Verify completion"
 python3 -B scripts/plan.py plan create "$THEME" "Verify completion" --status backlog
+python3 -B scripts/plan.py plan chat "$ROOT"
+python3 -B scripts/plan.py plan check "$PLAN"
 python3 -B scripts/plan.py plan move "$PLAN" active --dry-run
 python3 -B scripts/plan.py plan move "$PLAN" active
 ```
@@ -35,7 +39,7 @@ python3 -B scripts/plan.py plan move "$PLAN" active
 Set `PLAN` to the path printed by creation or a previous move. Review the preview and resulting diff. The helper adjusts relative Markdown links in the plan root. Check external references, prose, custom links and the theme summary yourself.
 
 - `backlog/` holds accepted future work. Move a plan to `active/` before starting it. Keep blocked work active with an explicit next step.
-- `completed/` holds verified outcomes. Record what was checked and any limits.
+- `completed/` holds verified outcomes. Record what was checked and any limits. Moving to completed requires a reviewed assumptions section. The root doctor checks layout separately.
 - `archived/` preserves work that ended without completion. For a replacement, explain why and link both plans.
 - The folder supplies status. Keep any explicit status line consistent. Use `status --all` for the full inventory.
 

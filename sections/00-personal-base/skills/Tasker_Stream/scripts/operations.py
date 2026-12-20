@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
 import plan
+from assumptions import chat_alias, check_review
 
 
 def add_commands(commands):
@@ -15,6 +16,11 @@ def add_commands(commands):
     status.add_argument("--all", action="store_true", help="include inactive plans")
 
     plans = commands.add_parser("plan").add_subparsers(dest="action", required=True)
+    check = plans.add_parser("check", help="validate the assumptions and conditions in one plan")
+    check.add_argument("source", type=Path)
+    alias = plans.add_parser("chat", help="get or create a private alias for this owner session")
+    alias.add_argument("root", type=Path)
+    alias.add_argument("--owner-thread")
     create = plans.add_parser("create", help="add a numbered plan to a theme")
     create.add_argument("group", type=Path)
     create.add_argument("description")
@@ -131,6 +137,8 @@ def move_plan(source, status, owner_thread, dry_run=False):
     if source.is_symlink() or not source.is_file():
         raise ValueError(f"expected a regular plan: {source}")
     writable_group(group, owner_thread)
+    if status == "completed":
+        check_review(source)
     target = group / status / source.name
     if target == source:
         return source
@@ -223,7 +231,14 @@ def dispatch(args):
     if args.command == "status":
         status(args.root, args.all)
     elif args.command == "plan":
-        if args.action == "create":
+        if args.action == "check":
+            check_review(args.source)
+            print("Assumptions record format OK. Verify sources and current authority separately.")
+        elif args.action == "chat":
+            plan.require_owner(args.root, args.owner_thread)
+            session = plan.current_owner_thread(args.owner_thread, required=True)
+            print(chat_alias(args.root, session))
+        elif args.action == "create":
             print(create_plan(args.group, args.description, args.status, args.owner_thread))
         else:
             print(move_plan(args.source, args.status, args.owner_thread, args.dry_run))

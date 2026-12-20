@@ -16,3 +16,5 @@ Run from the skill directory.
 ```sh
 python3 -B -m unittest discover -s tests -p 'test_*.py' -v
 ```
+
+For changes to assumptions and conditions, run scenario 29 and its variant separately. Check the plan record as well as the proposed next action.

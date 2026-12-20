@@ -8,6 +8,6 @@ python3 -B scripts/plan.py doctor "$ROOT"
 python3 -B scripts/plan.py doctor "$ROOT" --check-owner
 ```
 
-The first check validates structure. The second also checks the session. Verify the assigned scope and follow relevant links yourself. See [plans](references/plans.md) for creation and moves, and [ownership](references/ownership.md) for session changes.
+The root doctor validates structure. The owner option also checks the session. Use [plan check](references/assumptions.md) for individual reviews. Verify the assigned scope and follow relevant links yourself. See [plans](references/plans.md) for creation and moves, and [ownership](references/ownership.md) for session changes.
 
 When editing this skill, follow [the test guide](tests/README.md). Run the helper tests and use fresh agents for the affected behavioral scenarios.

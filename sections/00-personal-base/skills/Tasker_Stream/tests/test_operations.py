@@ -32,6 +32,60 @@ class OperationTests(unittest.TestCase):
         self.assertEqual(result.returncode, int(fail), result.stdout + result.stderr)
         return result.stdout.strip()
 
+    def test_assumptions_before_completion(self):
+        other = Path(self.cli("plan", "create", self.theme, "Follow up"))
+        for path in (self.first, other):
+            self.assertIn("## Assumptions and conditions", path.read_text())
+            self.cli("plan", "check", path, fail=True)
+        self.cli("plan", "move", self.first, "completed", fail=True)
+        self.assertFalse((self.theme / "completed").exists())
+        header = "## Assumptions and conditions\n"
+        item = "- A1 | assumption | agent | chat-4 | Withdrawn by chat-5.\n  No staging requirement."
+        for bad in ("", "None", "None after review.\n" + item, item + "\n" + item,
+                    item.replace("agent", "mandatory"), item.replace("chat-4", "me"),
+                    item + " codex://threads/" + self.session, "~~~\n" + item + "\n~~~"):
+            self.first.write_text(header + bad)
+            self.cli("plan", "check", self.first, fail=True)
+        self.first.write_text(header + item + "\n- R2 | rule | human | unknown | No upload.\n"
+                              "- C3 | condition | external | chat-5 | Provider limit 25 MB.")
+        self.cli("plan", "check", self.first)
+        self.cli("plan", "move", self.first, "completed")
+        other.write_text(header + "None after review.\n")
+        self.cli("plan", "check", other)
+
+    def test_chat_alias_is_private_and_does_not_grant_ownership(self):
+        local = self.root / "_context/local"
+        register = (local / "sessions.md").read_bytes()
+        alias = self.cli("plan", "chat", self.root)
+        self.assertRegex(alias, "^chat-[a-z0-9]+$")
+        self.assertEqual(alias, self.cli("plan", "chat", self.root))
+        path = local / "attribution.tsv"
+        self.assertEqual(path.read_text(), f"{alias}\tcodex://threads/{self.session}\n")
+        subprocess.run(["git", "check-ignore", "-q", path], cwd=self.repo, check=True)
+        self.assertEqual(register, (local / "sessions.md").read_bytes())
+        self.session = "22222222-2222-4222-8222-222222222222"
+        self.cli("plan", "chat", self.root, fail=True)
+        self.assertNotIn(self.session, path.read_text())
+
+    def test_alias_requires_private_storage_and_preserves_prior_attribution(self):
+        local = self.root / "_context/local"
+        path = local / "attribution.tsv"
+        ignored = self.root / ".gitignore"
+        rule = ignored.read_text()
+        ignored.unlink()
+        self.cli("plan", "chat", self.root, fail=True)
+        self.assertFalse(path.exists())
+        ignored.write_text(rule)
+        path.symlink_to(self.first)
+        self.cli("plan", "chat", self.root, fail=True)
+        path.unlink()
+        prior = "chat-4\topencode://sessions/ses_prior"
+        path.write_text(prior)
+        alias = self.cli("plan", "chat", self.root)
+        self.assertTrue(path.read_text().startswith(prior + "\n" + alias + "\t"))
+        path.write_text(prior + "\n" + prior)
+        self.cli("plan", "chat", self.root, fail=True)
+
     def test_index_and_state(self):
         original = (self.root / "README.md").read_text()
         other = Path(self.cli("group", "create", self.root, "packages", "Package software"))
